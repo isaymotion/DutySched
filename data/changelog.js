@@ -14,7 +14,8 @@ window.APP_CHANGELOG = [
       { type: 'feature', text: 'Month calendar with weekends, holidays and who is unavailable each day.', href: '#/month' },
       { type: 'feature', text: 'Philippine holidays for December 2026 and 2027 from the official proclamations; hide any that don’t apply or add local ones.', href: '#/holidays' },
       { type: 'feature', text: 'Posts and rules page listing what is confirmed and what is still to be decided.', href: '#/rules' },
-      { type: 'feature', text: 'Linked with Batch Tickler: menu link both ways; published duties will show on residents’ Tickler pages.' }
+      { type: 'feature', text: 'A Google email for each resident, so published duties can reach the right person.' },
+      { type: 'feature', text: 'Menu link to Batch Tickler.' }
     ]
   }
 ];
