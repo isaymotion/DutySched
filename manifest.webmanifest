@@ -1,0 +1,15 @@
+{
+  "name": "DutySched",
+  "short_name": "DutySched",
+  "description": "Monthly posts and overnight duties for the psychiatry residents: assign, check the spacing rules, balance the load and share the schedule.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#F7F4FB",
+  "theme_color": "#160E20",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
