@@ -1,6 +1,7 @@
 /* Starting roster, from the residency org chart (15 July 2026). Loaded only the first time the app opens on a
    device; after that the Roster screen (saved on the device) is what counts. Year levels are as of July 2026:
    if they move up on 1 January, edit them on the Roster screen.
+   email: the Google account the resident signs in with (blank until collected; enter it on the Roster screen).
    activeFrom/activeUntil: dates the resident is in the program; chiefFrom/chiefUntil: chief resident (no duties). */
 window.ROSTER_SEED = [
   { id: 'r-bargas', name: 'Andrei Jose M. Bargas', short: 'Doc Andrei', year: 3, chiefFrom: '2027-01-01' },

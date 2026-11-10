@@ -13,7 +13,8 @@ Monthly posts and overnight duties for the psychiatry residents: assign, check t
 - **Month** (`#/month/YYYY-MM`): calendar with weekends, holidays and who is unavailable each day, the month's duty pool and its leave list. On phones the calendar becomes a day-by-day list.
 - **Holidays** (`#/holidays`): Philippine regular holidays and special non-working days for December 2026 and 2027 (`data/holidays.js`, from Proclamation No. 1006, s. 2025 and No. 1427, s. 2026); Eid'l Fitr and Eid'l Adha are marked "date not yet declared". Hide one or add Bataan / Mariveles local holidays.
 - **Posts and rules** (`#/rules`): the seven posts from `data/hospital.js`, the rules already confirmed (no post-duty day off; the chief resident takes no duties) and what is still waiting for Doc Andrei's answers.
-- **Batch Tickler link**: a menu link to Batch Tickler, and `data/schedule.json`, the published schedule that Batch Tickler reads to show each resident their upcoming duties (empty until the first schedule is published). Format: `{app:"dutysched", format:1, published, months, residents:[{id,name,year}], duties:[{date,residentId,post,shift,label}]}`.
+- **Google email per resident** (optional until publishing exists): the account each resident signs in with, so published duties reach the right person. Kept on the device; never printed.
+- **Batch Tickler link** in the menu. Publishing is planned as a program-wide space in Firebase (all residents, not one batch) that DutySched writes and Batch Tickler / PsychTickler read; nothing is published as a public file.
 - Coming next: the duty grid (posts × days), the spacing and fair-share checks, the tally, and the printable, calendar (.ics) and Viber outputs.
 
 **Shared with the other isaymotion apps:**
@@ -46,7 +47,6 @@ data/hospital.js        Hospital, program, posts and year levels (window.HOSPITA
 data/strings.js         Shell UI strings in English and Tagalog (window.STRINGS)
 data/roster-seed.js     Starting roster from the July 2026 org chart (window.ROSTER_SEED); used once per device
 data/holidays.js        Philippine holidays Dec 2026 and 2027 (window.HOLIDAYS), with sources
-data/schedule.json      Published duty schedule that Batch Tickler reads (empty until the first schedule)
 icons/                  icon-192.png, icon-512.png, icon-maskable-512.png (required),
                         favicon-32.png, favicon-64.png, apple-touch-icon.png (recommended)
 manifest.webmanifest    Install metadata

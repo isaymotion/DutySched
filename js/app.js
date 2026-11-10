@@ -555,7 +555,7 @@
   /* ===================================================================================
      DUTYSCHED SCREENS
      Data on this device (all under PREFIX, so the footer backup covers it):
-       roster   [{id, name, short, year, activeFrom, activeUntil, chiefFrom, chiefUntil, note}]
+       roster   [{id, name, short, email, year, activeFrom, activeUntil, chiefFrom, chiefUntil, note}]
        unavail  [{id, rid, from, to, kind, note}]   kind: leave | conference | exam | request | other
        hol      {added: [{date, name, kind}], hidden: ['YYYY-MM-DD|Name', ...]}
      Built-in data: window.ROSTER_SEED (data/roster-seed.js), window.HOLIDAYS (data/holidays.js),
@@ -585,7 +585,7 @@
   /* ----- Roster ----- */
   function seedRoster() {
     return (window.ROSTER_SEED || []).map(function (r) {
-      return { id: r.id, name: r.name, short: r.short || '', year: r.year, activeFrom: r.activeFrom || '', activeUntil: r.activeUntil || '', chiefFrom: r.chiefFrom || '', chiefUntil: r.chiefUntil || '', note: r.note || '' };
+      return { id: r.id, name: r.name, short: r.short || '', email: r.email || '', year: r.year, activeFrom: r.activeFrom || '', activeUntil: r.activeUntil || '', chiefFrom: r.chiefFrom || '', chiefUntil: r.chiefUntil || '', note: r.note || '' };
     });
   }
   function roster() {
@@ -694,13 +694,13 @@
         return '<h2>' + esc(yearName(y)) + ' <span class="muted count">' + years[y].length + '</span></h2><div class="list">' + years[y].map(function (x) {
           var n = unavail().filter(function (u) { return u.rid === x.id && (u.to || u.from) >= today(); }).length;
           return '<a class="item" href="#/resident/' + encodeURIComponent(x.id) + '"><span class="item__main"><strong>' + esc(x.name) + '</strong>' +
-            '<span class="muted">' + esc([x.short, n ? tf(n === 1 ? 'roster.off1' : 'roster.offN', { n: n }) : ''].filter(Boolean).join(' · ')) + '</span></span>' + statusPill(x, ym) + '</a>';
+            '<span class="muted">' + esc([x.short, x.email ? '' : t('roster.noEmail'), n ? tf(n === 1 ? 'roster.off1' : 'roster.offN', { n: n }) : ''].filter(Boolean).join(' · ')) + '</span></span>' + statusPill(x, ym) + '</a>';
         }).join('') + '</div>';
       }).join('') + '</div>';
   };
   TITLES.resident = 'Resident';
   VIEWS.resident = function (id) {
-    var isNew = id === 'new', r = isNew ? { id: '', name: '', short: '', year: 1, activeFrom: '', activeUntil: '', chiefFrom: '', chiefUntil: '', note: '' } : resident(id);
+    var isNew = id === 'new', r = isNew ? { id: '', name: '', short: '', email: '', year: 1, activeFrom: '', activeUntil: '', chiefFrom: '', chiefUntil: '', note: '' } : resident(id);
     if (!r) return missingView();
     var levels = (HOSP.yearLevels || [1, 2, 3]);
     if (levels.indexOf(+r.year) < 0) levels = levels.concat([+r.year]);
@@ -713,6 +713,7 @@
       '<form class="form card" data-form="resident" data-id="' + esc(r.id) + '">' +
         field('name', t('f.name'), r.name, 'text') +
         field('short', t('f.short'), r.short, 'text', t('f.shortHint')) +
+        field('email', t('f.email'), r.email || '', 'email', t('f.emailHint')) +
         '<label class="field"><span class="field__l">' + esc(t('f.year')) + '</span><select name="year">' + levels.map(function (y) { return '<option value="' + y + '"' + (+r.year === y ? ' selected' : '') + '>' + esc(yearName(y)) + '</option>'; }).join('') + '</select></label>' +
         '<div class="field__row">' + field('activeFrom', t('f.activeFrom'), r.activeFrom, 'date') + field('activeUntil', t('f.activeUntil'), r.activeUntil, 'date') + '</div>' +
         '<p class="field__h">' + esc(t('f.activeHint')) + '</p>' +
@@ -819,8 +820,11 @@
       if (!d.name) { say('form-status', t('f.needName'), true); return; }
       var dates = ['activeFrom', 'activeUntil', 'chiefFrom', 'chiefUntil'];
       for (var i = 0; i < dates.length; i++) if (d[dates[i]] && !validIso(d[dates[i]])) { say('form-status', t('f.badDate'), true); return; }
+      d.email = d.email.toLowerCase();
+      if (d.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.email)) { say('form-status', t('f.badEmail'), true); return; }
+      if (d.email && roster().some(function (x) { return x.email === d.email && x.id !== f.getAttribute('data-id'); })) { say('form-status', t('f.dupEmail'), true); return; }
       if ((d.activeFrom && d.activeUntil && d.activeFrom > d.activeUntil) || (d.chiefFrom && d.chiefUntil && d.chiefFrom > d.chiefUntil)) { say('form-status', t('f.order'), true); return; }
-      var r = roster().slice(), id = f.getAttribute('data-id'), rec = { id: id || uid('r'), name: d.name, short: d.short, year: parseInt(d.year, 10) || 1, activeFrom: d.activeFrom, activeUntil: d.activeUntil, chiefFrom: d.chiefFrom, chiefUntil: d.chiefUntil, note: d.note };
+      var r = roster().slice(), id = f.getAttribute('data-id'), rec = { id: id || uid('r'), name: d.name, short: d.short, email: d.email, year: parseInt(d.year, 10) || 1, activeFrom: d.activeFrom, activeUntil: d.activeUntil, chiefFrom: d.chiefFrom, chiefUntil: d.chiefUntil, note: d.note };
       var at = -1; r.forEach(function (x, j) { if (x.id === rec.id) at = j; });
       if (at > -1) r[at] = rec; else r.push(rec);
       saveRoster(r);
