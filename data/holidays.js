@@ -1,0 +1,30 @@
+/* Philippine holidays. Source: Proclamation No. 1006, s. 2025 (2026 holidays; https://lawphil.net/executive/proc/proc2025/proc_1006_2025.html); Proclamation No. 1427, s. 2026 (2027 holidays, signed 2026-09-08; https://lawphil.net/executive/proc/proc2026/proc_1427_2026.html); Republic Act No. 11138 (Bataan Foundation Day, Jan 11; https://legacy.senate.gov.ph/republic_acts/ra%2011138.pdf). Checked 2026-11-10. Entries with tentative:true need confirming when declared; the chief can also add or remove holidays in the app (Holidays screen). */
+window.HOLIDAYS = [
+  { date: '2026-12-08', name: "Feast of the Immaculate Conception of Mary", kind: 'special' },
+  { date: '2026-12-24', name: "Christmas Eve", kind: 'special' },
+  { date: '2026-12-25', name: "Christmas Day", kind: 'regular' },
+  { date: '2026-12-30', name: "Rizal Day", kind: 'regular' },
+  { date: '2026-12-31', name: "Last Day of the Year", kind: 'special' },
+  { date: '2027-01-01', name: "New Year's Day", kind: 'regular' },
+  { date: '2027-01-11', name: "Bataan Foundation Day", kind: 'local', tentative: true },
+  // Proclamation 1427 recitals call Chinese New Year, Black Saturday, All Souls' Day and Christmas Eve special non-working, but its Sec. 1(C) table lists them under "Special (Working) Day" (likely clerical error). Treated as special non-working per recitals and press reports; confirm with DOLE/Palace.
+  { date: '2027-02-06', name: "Chinese New Year", kind: 'special' },
+  { date: '2027-03-10', name: "Eid'l Fitr", kind: 'regular', tentative: true },
+  { date: '2027-03-25', name: "Maundy Thursday", kind: 'regular' },
+  { date: '2027-03-26', name: "Good Friday", kind: 'regular' },
+  { date: '2027-03-27', name: "Black Saturday", kind: 'special' },
+  { date: '2027-04-09', name: "Araw ng Kagitingan (Bataan Day)", kind: 'regular' },
+  { date: '2027-05-01', name: "Labor Day", kind: 'regular' },
+  { date: '2027-05-17', name: "Eid'l Adha", kind: 'regular', tentative: true },
+  { date: '2027-06-12', name: "Independence Day", kind: 'regular' },
+  { date: '2027-08-21', name: "Ninoy Aquino Day", kind: 'special' },
+  { date: '2027-08-30', name: "National Heroes Day", kind: 'regular' },
+  { date: '2027-11-01', name: "All Saints' Day", kind: 'special' },
+  { date: '2027-11-02', name: "All Souls' Day", kind: 'special' },
+  { date: '2027-11-30', name: "Bonifacio Day", kind: 'regular' },
+  { date: '2027-12-08', name: "Feast of the Immaculate Conception of Mary", kind: 'special' },
+  { date: '2027-12-24', name: "Christmas Eve", kind: 'special' },
+  { date: '2027-12-25', name: "Christmas Day", kind: 'regular' },
+  { date: '2027-12-30', name: "Rizal Day", kind: 'regular' },
+  { date: '2027-12-31', name: "Last Day of the Year", kind: 'special' }
+];

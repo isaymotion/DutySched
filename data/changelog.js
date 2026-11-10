@@ -1,0 +1,20 @@
+/* What's new. Newest entry FIRST. version = semver string (also the key for the unseen badge),
+   date = ISO YYYY-MM-DD. Item type: feature | update | correction | content.
+   Optional per item: href (an in-app '#/...' link) shown as "Open". Add an entry for every release,
+   then bump APP_META.version, VERSION in sw.js, and "Latest version" in the footer / README. */
+window.APP_CHANGELOG = [
+  {
+    version: '1.0.0',
+    date: '2026-11-10',
+    title: 'First release: roster, month calendar and holidays',
+    summary: 'The groundwork for the duty schedule. The duty grid itself comes once Doc Andrei confirms the posts, shifts and spacing rules.',
+    items: [
+      { type: 'feature', text: 'Roster: residents by year level, with the dates each is in the program and the chief resident dates (the chief resident is left out of the duty pool).', href: '#/roster' },
+      { type: 'feature', text: 'Leave, conferences, exams and day-off requests on each resident’s page.' },
+      { type: 'feature', text: 'Month calendar with weekends, holidays and who is unavailable each day.', href: '#/month' },
+      { type: 'feature', text: 'Philippine holidays for December 2026 and 2027 from the official proclamations; hide any that don’t apply or add local ones.', href: '#/holidays' },
+      { type: 'feature', text: 'Posts and rules page listing what is confirmed and what is still to be decided.', href: '#/rules' },
+      { type: 'feature', text: 'Linked with Batch Tickler: menu link both ways; published duties will show on residents’ Tickler pages.' }
+    ]
+  }
+];
