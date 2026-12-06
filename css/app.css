@@ -331,3 +331,32 @@ a.item:hover{border-color:var(--ink-3)}
   .cal__n{min-width:4.2em}
 }
 .checklist+.home__h{margin-top:28px}
+
+/* ---------- Full screen: third press of the sidebar button (iPad and desktop) ----------
+   html.focus-mode hides every navigation bar so the page fills the screen; .focus-exit brings them back.
+   html.nav-collapsed is also set while in full screen, so the "sidebar hidden" layouts apply. */
+@media (min-width: 721px) and (max-width: 1099px) { .collapse-btn { display: grid; } }   /* iPad portrait: button goes straight to full screen */
+html.focus-mode .topbar,
+html.focus-mode .sidenav,
+html.focus-mode .nav-backdrop,
+html.focus-mode .tabbar,
+html.focus-mode .toc-mobile,
+html.focus-mode .guide > .toc,
+html.focus-mode .guide-side { display: none !important; }
+html.focus-mode .guide,
+html.focus-mode .guide-grid { grid-template-columns: minmax(0, 1fr) !important; justify-items: center; }
+html.focus-mode .site-foot { padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px)); }
+html.focus-mode body { padding-top: env(safe-area-inset-top, 0px); }
+.focus-exit {
+  position: fixed; z-index: 200; top: calc(12px + env(safe-area-inset-top, 0px)); left: calc(12px + env(safe-area-inset-left, 0px));
+  width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border-radius: 50%; cursor: pointer;
+  border: 1px solid rgba(255,255,255,.22); background: var(--night, #1d2433); color: var(--night-ink, #fff);
+  box-shadow: 0 6px 20px -6px rgba(0,0,0,.45); opacity: .92; transition: opacity .3s;
+}
+.focus-exit[hidden] { display: none; }
+.focus-exit svg { width: 20px; height: 20px; }
+.focus-exit.is-idle { opacity: .28; }
+.focus-exit:hover, .focus-exit:focus-visible { opacity: 1; }
+.focus-exit:focus-visible { outline: 3px solid var(--focus, #8EC2FF); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .focus-exit { transition: none; } }
+@media print { .focus-exit { display: none !important; } }

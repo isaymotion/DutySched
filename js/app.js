@@ -294,17 +294,113 @@
   backdrop.addEventListener('click', closeDrawer);
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && document.body.classList.contains('drawer-open')) { closeDrawer(); if (menuBtn) menuBtn.focus(); } });
   sidenav.addEventListener('click', function (e) { var a = e.target.closest('a'); if (a && a.getAttribute('href') === location.hash) closeDrawer(); });
-  var collapseBtn = document.getElementById('collapse-btn');   // desktop: hide/show the docked sidebar
-  function labelCollapse() {
-    var c = document.documentElement.classList.contains('nav-collapsed');
-    collapseBtn.setAttribute('aria-label', t(c ? 'sidebar.show' : 'sidebar.hide'));
-    collapseBtn.setAttribute('title', t(c ? 'sidebar.show' : 'sidebar.hide'));
+  /* ---------- Sidebar button: three views on iPad and desktop ----------
+     Wide screens (sidebar docked, 1100px and up): sidebar shown -> sidebar hidden -> full screen -> shown.
+     iPad portrait (721-1099px, where the sidebar is a drawer): normal -> full screen -> normal.
+     Full screen hides the top bar, sidebar, bottom tabs and chapter contents rail so only the page shows.
+     A small floating button in the same spot as the sidebar button (or Esc) brings everything back, so
+     tapping one spot cycles through all three. Full screen is never remembered across reloads: the app
+     always opens with its navigation in place. */
+  var viewRoot = document.documentElement;
+  var collapseBtn = document.getElementById('collapse-btn');
+  var wideNav = window.matchMedia('(min-width: 1100px)');
+  var ICON_PANEL = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9.5 5v14" stroke="currentColor" stroke-width="2"/></svg>';
+  var ICON_EXPAND = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  var ICON_SHRINK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  var focusExit = document.createElement('button');
+  focusExit.type = 'button'; focusExit.className = 'focus-exit'; focusExit.id = 'focus-exit'; focusExit.hidden = true;
+  focusExit.innerHTML = ICON_SHRINK;
+  document.body.appendChild(focusExit);
+  var collapsedBeforeFocus = false, focusIdle = null;
+  viewRoot.classList.toggle('nav-collapsed', !!store.get('navCollapsed', false));
+  function inFocus() { return viewRoot.classList.contains('focus-mode'); }
+  function nextView() {
+    if (inFocus()) return 'show';
+    if (wideNav.matches && !viewRoot.classList.contains('nav-collapsed')) return 'hide';
+    return 'focus';
   }
+  function labelCollapse() {
+    var n = nextView(), key = n === 'hide' ? 'sidebar.hide' : n === 'focus' ? 'sidebar.focus' : 'sidebar.show';
+    collapseBtn.setAttribute('aria-label', t(key));
+    collapseBtn.setAttribute('title', t(key));
+    collapseBtn.setAttribute('aria-expanded', String(!viewRoot.classList.contains('nav-collapsed') && !inFocus()));
+    collapseBtn.innerHTML = n === 'hide' ? ICON_PANEL : ICON_EXPAND;
+    focusExit.setAttribute('aria-label', t('focus.exit'));
+    focusExit.setAttribute('title', t('focus.exit') + ' (Esc)');
+  }
+  function topPx() { return parseFloat(viewRoot.style.getPropertyValue('--top')) || 0; }
+  /* Keep the line you were reading in the same place while the bars come and go. */
+  function keepPlace(change) {
+    var main = document.getElementById('main') || document.body, el = null, before = 0, gap = 0;
+    if (window.scrollY > 0) {
+      var r = main.getBoundingClientRect(), y0 = topPx();
+      el = document.elementFromPoint(Math.min(Math.max(r.left + r.width / 2, 1), window.innerWidth - 1), y0 + 12);
+      if (el && el.closest('.topbar, .sidenav, .focus-exit, .tabbar')) el = null;
+      if (el) { before = el.getBoundingClientRect().top; gap = before - y0; }
+    }
+    change();
+    if (el && el.isConnected) {
+      var diff = el.getBoundingClientRect().top - (topPx() + gap);
+      if (Math.abs(diff) > 1) window.scrollTo({ top: window.scrollY + diff, behavior: 'instant' });
+    }
+  }
+  var standaloneApp = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
+  function fsElement() { return document.fullscreenElement || document.webkitFullscreenElement || null; }
+  function enterBrowserFullscreen() {   // also hides the browser's own bars where the browser allows it
+    if (standaloneApp || fsElement()) return;
+    var go = viewRoot.requestFullscreen || viewRoot.webkitRequestFullscreen;
+    if (!go) return;
+    try { var p = go.call(viewRoot); if (p && p.catch) p.catch(function () {}); } catch (e) { /* not allowed here: in-app full screen still works */ }
+  }
+  function leaveBrowserFullscreen() {
+    if (!fsElement()) return;
+    var stop = document.exitFullscreen || document.webkitExitFullscreen;
+    try { var p = stop.call(document); if (p && p.catch) p.catch(function () {}); } catch (e) { /* already left */ }
+  }
+  function wakeExit() {
+    if (!inFocus()) return;
+    focusExit.classList.remove('is-idle');
+    clearTimeout(focusIdle);
+    focusIdle = setTimeout(function () { focusExit.classList.add('is-idle'); }, 2500);
+  }
+  function setNavView(v) {
+    keepPlace(function () {
+      if (v === 'focus') {
+        if (document.body.classList.contains('drawer-open') && typeof closeDrawer === 'function') closeDrawer();
+        collapsedBeforeFocus = viewRoot.classList.contains('nav-collapsed');
+        var r = collapseBtn.getBoundingClientRect();
+        if (r.width) { focusExit.style.left = Math.round(r.left) + 'px'; focusExit.style.top = Math.round(r.top) + 'px'; }
+        viewRoot.classList.add('focus-mode', 'nav-collapsed');
+        focusExit.hidden = false;
+      } else {
+        var collapsed = v === 'hidden' || (v === 'restore' && collapsedBeforeFocus);
+        viewRoot.classList.remove('focus-mode');
+        viewRoot.classList.toggle('nav-collapsed', collapsed);
+        store.set('navCollapsed', collapsed);
+        focusExit.hidden = true;
+        focusExit.classList.remove('is-idle');
+      }
+      setTopVar();
+    });
+    if (v === 'focus') { enterBrowserFullscreen(); wakeExit(); } else leaveBrowserFullscreen();
+    labelCollapse();
+  }
+  /* Leaving full screen: back to "sidebar shown" on wide screens (end of the cycle); elsewhere, as it was. */
+  function exitFocus() { setNavView(wideNav.matches ? 'shown' : 'restore'); }
   collapseBtn.addEventListener('click', function () {
-    var c = !document.documentElement.classList.contains('nav-collapsed');
-    document.documentElement.classList.toggle('nav-collapsed', c);
-    store.set('navCollapsed', c); labelCollapse(); setTopVar();
+    var n = nextView();
+    setNavView(n === 'hide' ? 'hidden' : n === 'focus' ? 'focus' : 'shown');
   });
+  focusExit.addEventListener('click', function () { exitFocus(); collapseBtn.focus(); });
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape' || !inFocus() || document.body.classList.contains('drawer-open') || document.querySelector('dialog[open]')) return;
+    exitFocus(); collapseBtn.focus();
+  });
+  ['fullscreenchange', 'webkitfullscreenchange'].forEach(function (ev) {
+    document.addEventListener(ev, function () { if (!fsElement() && inFocus()) exitFocus(); });   // browser's own Esc / X
+  });
+  ['mousemove', 'touchstart'].forEach(function (ev) { document.addEventListener(ev, wakeExit, { passive: true }); });
+  if (wideNav.addEventListener) wideNav.addEventListener('change', labelCollapse); else if (wideNav.addListener) wideNav.addListener(labelCollapse);
   labelCollapse();
 
   /* APP_LINKS minus this app's own entry (matched on the repo slug at the end of the URL). Menu only: never tiles, search or tabs. */
