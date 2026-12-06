@@ -85,12 +85,12 @@ Reusable CSS classes are in `css/app.css`: `btn`, `btn--solid`, `link-btn`, `fil
 
 - The app version is a semantic version string (for example `1.0.0`). It lives in `data/app-meta.js` (`version`), in the first entry of `data/changelog.js`, and in `sw.js` (`VERSION`).
 - `data/changelog.js` is newest first. Each entry is `{version, date, title, items:[{type, text}]}` where `date` is ISO `YYYY-MM-DD` and `type` is `feature`, `update`, `correction` or `content`. Write plain sentences, sentence-case titles, no emoji, and start an item with the feature name and a colon.
-- For every release: add the changelog entry at the top, update `version` in `data/app-meta.js`, set `VERSION` in `sw.js` to the same version (this makes returning users get the new files), and update "Latest version November 2026" in `index.html`, `data/app-meta.js` and this README.
+- For every release: add the changelog entry at the top, update `version` in `data/app-meta.js`, set `VERSION` in `sw.js` to the same version (this makes returning users get the new files), and update "Latest version December 2026" in `index.html`, `data/app-meta.js` and this README.
 - The unseen badge is keyed on the version string: visitors see a count of entries newer than the last version they opened on the What's new page.
 - Storage keys start with `duty:v1:`, and cache names start with `dutysched-`. All isaymotion apps share one origin (`isaymotion.github.io`), so keep both unique per app. Do not change them after release, or saved data will be lost.
 
 ## Attribution
 
-App created by Isabella Navarro, MD. Latest version November 2026. isaymotion@gmail.com
+App created by Isabella Navarro, MD. Latest version December 2026. isaymotion@gmail.com
 
 A tool for the Psychiatry and Public Mental Health Residency Training Program, Mariveles Mental Wellness and General Hospital. Everything you enter stays on this device unless you export it; nothing is sent to a server.

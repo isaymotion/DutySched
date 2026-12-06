@@ -4,6 +4,12 @@
    then bump APP_META.version, VERSION in sw.js, and "Latest version" in the footer / README. */
 window.APP_CHANGELOG = [
   {
+    version: '1.1.0', date: '2026-12-06', title: 'Full screen from the sidebar button',
+    items: [
+      { type: 'feature', text: 'On iPad and computers the sidebar button now has a third step: press it once to hide the sidebar, again for full screen (top bar, sidebar, chapter contents and bottom tabs all hidden), and the floating button in the same corner, or Esc, brings everything back. On iPad held upright the button goes straight to full screen. Your place on the page stays put each time.' }
+    ]
+  },
+  {
     version: '1.0.0',
     date: '2026-11-10',
     title: 'First release: roster, month calendar and holidays',
