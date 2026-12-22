@@ -34,7 +34,11 @@ mark{background:var(--mark);color:inherit;border-radius:2px;padding:0 1px}
 .muted{color:var(--ink-3)}
 
 /* ---------- 1. Topbar ---------- */
-.topbar{position:sticky;top:0;z-index:30;background:var(--night);color:var(--night-ink);padding-top:env(safe-area-inset-top,0px);box-shadow:0 1px 0 rgba(255,255,255,.06)}
+/* --sat = space kept clear at the top. New Home Screen installs start below the status bar (inset 0, so nothing is added).
+   Copies installed with the old black-translucent setting keep it until re-added; there iOS 26+ draws a blur that reaches
+   past the status bar, so the bar content moves down up to 14px more to stay clear of it. */
+:root{--sat:calc(env(safe-area-inset-top,0px) + min(14px,env(safe-area-inset-top,0px)))}
+.topbar{position:sticky;top:0;z-index:30;background:var(--night);color:var(--night-ink);padding-top:var(--sat);box-shadow:0 1px 0 rgba(255,255,255,.06)}
 .topbar__inner{max-width:none;margin:0 auto;min-height:64px;padding:11px clamp(10px,2vw,22px);padding-left:max(clamp(10px,2vw,22px),env(safe-area-inset-left,0px));padding-right:max(clamp(10px,2vw,22px),env(safe-area-inset-right,0px));display:flex;flex-wrap:nowrap;align-items:center;gap:8px 12px}
 @media (max-width:720px){.topbar__inner{flex-wrap:wrap}.search{order:10;flex:1 1 100%;max-width:none}}
 .brand{display:flex;align-items:center;gap:10px;text-decoration:none;flex-shrink:0}
@@ -100,7 +104,7 @@ mark{background:var(--mark);color:inherit;border-radius:2px;padding:0 1px}
 .nav-backdrop{display:none}
 @media (max-width:999px){
   .menu-btn{display:grid}.collapse-btn{display:none}
-  .sidenav,.nav-collapsed .sidenav{display:block;position:fixed;top:0;left:0;bottom:0;height:auto;z-index:90;width:min(330px,88vw);transform:translateX(-102%);transition:transform .25s cubic-bezier(.2,.7,.2,1);padding-top:env(safe-area-inset-top,0px)}
+  .sidenav,.nav-collapsed .sidenav{display:block;position:fixed;top:0;left:0;bottom:0;height:auto;z-index:90;width:min(330px,88vw);transform:translateX(-102%);transition:transform .25s cubic-bezier(.2,.7,.2,1);padding-top:var(--sat)}
   body.drawer-open .sidenav{transform:none;box-shadow:18px 0 48px rgba(10,30,20,.3)}
   body.drawer-open{overflow:hidden}
   .sidenav__head{display:flex;align-items:center;justify-content:space-between;padding:12px 14px 6px 22px;position:sticky;top:0;background:var(--side);z-index:1}
@@ -215,7 +219,7 @@ thead th{background:var(--tint);font-weight:700;border-top:none;white-space:nowr
 @media (max-width:640px){.news__entry{grid-template-columns:1fr}.news__date{flex-direction:row;gap:10px;align-items:center;flex-wrap:wrap}.news__new{margin-top:0}.news__body li{grid-template-columns:1fr;gap:2px}}
 
 /* ---------- 8. Text-size panel ---------- */
-.text-size-panel{position:fixed;z-index:45;top:calc(env(safe-area-inset-top,0px) + var(--top) + 6px);right:max(10px,env(safe-area-inset-right,0px));width:min(360px,calc(100vw - 20px));padding:16px 18px;background:var(--surface);color:var(--ink);border:1px solid var(--rule);border-radius:var(--r-md);box-shadow:0 14px 40px rgba(0,0,0,.25)}
+.text-size-panel{position:fixed;z-index:45;top:calc(var(--sat) + var(--top) + 6px);right:max(10px,env(safe-area-inset-right,0px));width:min(360px,calc(100vw - 20px));padding:16px 18px;background:var(--surface);color:var(--ink);border:1px solid var(--rule);border-radius:var(--r-md);box-shadow:0 14px 40px rgba(0,0,0,.25)}
 .text-size-panel[hidden]{display:none}
 .text-size-panel__title{margin:0 0 8px;font:800 .76rem/1 var(--sans);text-transform:uppercase;letter-spacing:.07em;color:var(--ink-3)}
 .text-size-panel .seg{display:flex;gap:6px}
@@ -352,9 +356,9 @@ html.focus-mode .upd-list, html.focus-mode .teach-list, html.focus-mode .page__h
 html.focus-mode .lib-grid { max-width: none; }
 html.focus-mode .guide-grid { justify-items: stretch !important; }
 html.focus-mode .site-foot { padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px)); }
-html.focus-mode body { padding-top: env(safe-area-inset-top, 0px); }
+html.focus-mode body { padding-top: var(--sat); }
 .focus-exit {
-  position: fixed; z-index: 200; top: calc(12px + env(safe-area-inset-top, 0px)); right: calc(14px + env(safe-area-inset-right, 0px));
+  position: fixed; z-index: 200; top: calc(12px + var(--sat)); right: calc(14px + env(safe-area-inset-right, 0px));
   width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border-radius: 50%; cursor: pointer;
   border: 1px solid rgba(255,255,255,.22); background: var(--night, #1d2433); color: var(--night-ink, #fff);
   box-shadow: 0 6px 20px -6px rgba(0,0,0,.45); opacity: .92; transition: opacity .3s;
