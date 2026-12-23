@@ -4,6 +4,17 @@
    then bump APP_META.version, VERSION in sw.js, and "Latest version" in the footer / README. */
 window.APP_CHANGELOG = [
   {
+    version: '1.5.0',
+    date: '2026-12-23',
+    title: 'Cleaner top bar and Home',
+    items: [
+      { type: 'update', text: 'Cleaner top bar on phones, the same as the Kaplan and Stahl apps: menu, back, forward, the app name, a search button and Aa. Tap the search button to search full screen; Cancel closes it.' },
+      { type: 'update', text: 'Light, dark and match device now sit in Aa on phones, with text size and colour.' },
+      { type: 'update', text: 'Calmer Home: search, the month to open, the checklist, then the four screens. Month, Roster and Holidays are now tabs.' },
+      { type: 'update', text: 'The last tab is now More: it opens the whole menu, with Display and Back up your data at the end.' }
+    ]
+  },
+  {
     version: '1.4.1',
     date: '2026-12-23',
     title: 'Clear top bar on iPhone',

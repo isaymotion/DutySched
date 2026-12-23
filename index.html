@@ -70,8 +70,10 @@
       <input id="q" type="search" autocomplete="off" spellcheck="false" placeholder="Search this app" data-i18n-attr="placeholder:search.placeholder" aria-controls="suggest" aria-expanded="false" aria-autocomplete="list">
       <kbd class="search__kbd" aria-hidden="true">/</kbd>
       <div id="suggest" class="suggest" role="listbox" hidden></div>
+      <button type="button" class="search__cancel" id="search-cancel" data-i18n="search.cancel">Cancel</button>
     </div>
-    <button type="button" class="icon-btn text-size-btn" id="textSizeBtn" aria-label="Text size" data-i18n-attr="aria-label:textsize.title;title:textsize.title" aria-expanded="false" aria-controls="textSizePanel" title="Text size"><span aria-hidden="true">A<small>A</small></span></button>
+    <button type="button" class="icon-btn search-btn" id="search-btn" aria-label="Search" data-i18n-attr="aria-label:search.label;title:search.label" title="Search" aria-controls="q"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15.5 15.5L20 20" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+    <button type="button" class="icon-btn text-size-btn" id="textSizeBtn" aria-label="Display: text size, theme and colour" data-i18n-attr="aria-label:display.label;title:display.label" aria-expanded="false" aria-controls="textSizePanel" title="Display: text size, theme and colour"><span aria-hidden="true">A<small>A</small></span></button>
     <button class="icon-btn theme-btn" id="theme-btn" type="button" aria-label="Theme: Match device" title="Theme: Match device">
       <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></svg>
     </button>
@@ -120,10 +122,11 @@
 
 <!-- Mobile bottom tab bar (shown <=999px): Home, Menu (opens the drawer), What's new, About -->
 <nav class="tabbar" aria-label="Quick navigation" data-i18n-attr="aria-label:nav.quick">
-  <a href="#/" data-tab="home"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg><span data-i18n="nav.home">Home</span></a>
-  <button type="button" id="tab-menu" data-tab="menu" aria-controls="sidenav" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span data-i18n="menu.title">Menu</span></button>
-  <a href="#/whats-new" data-tab="whats-new"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 12h6M9 16h6"/></svg><span data-i18n="nav.whatsNew">What’s new</span><span class="badge" data-badge="news" hidden></span></a>
-  <a href="#/about" data-tab="about"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg><span data-i18n="nav.about">About</span></a>
+  <a href="#/" data-tab="home"><span class="tabbar__ico"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg></span><span data-i18n="nav.home">Home</span></a>
+  <a href="#/month" data-tab="month"><span class="tabbar__ico"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></span><span data-i18n="nav.month">Month</span></a>
+  <a href="#/roster" data-tab="roster"><span class="tabbar__ico"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8.5" r="3.2"/><path d="M3 19c.6-3.4 3-5 6-5s5.4 1.6 6 5"/><path d="M15.5 5.6a3.2 3.2 0 0 1 0 5.8M17.5 14.3c1.900.7 3.100 2.300 3.500 4.700"/></svg></span><span data-i18n="nav.roster">Roster</span></a>
+  <a href="#/holidays" data-tab="holidays"><span class="tabbar__ico"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 21V4h11l-2 4 2 4H6"/></svg></span><span data-i18n="nav.holidays">Holidays</span></a>
+  <button type="button" id="tab-menu" data-tab="menu" aria-controls="sidenav" aria-expanded="false"><span class="tabbar__ico"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></svg><span class="badge" data-badge="news" hidden></span></span><span data-i18n="menu.more">More</span></button>
 </nav>
 
 <script src="data/app-meta.js"></script>
