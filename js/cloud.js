@@ -4,6 +4,8 @@
      duty/{code}/requests/{uid}  { name, email, created }
      duty/{code}/members/{uid}   { name, email, joined, admin }
      duty/{code}/private/main    everything (names, emails, notes, reasons for leave): admins only
+     duty/{code}/drafts/{id}     {rev, updated, by, d}; id = 'rules' or 'YYYY-MM': duty rules and unpublished months, admins only (1.8.0)
+     duty/{code}/months/{YYYY-MM}  a published month, every member reads (1.8.0)
      duty/{code}/shared/main     what residents see: names, year levels, dates away (no reason), holidays
    Both "main" documents are always written together and carry rev, which must go up by exactly one (rules), so two admins
    can never overwrite each other without the app noticing and merging. */
@@ -83,12 +85,17 @@
       remove: function (code, uid) { return F.deleteDoc(d(code, 'members', uid)); },
       leave: function (code) { return F.deleteDoc(d(code, 'members', me().uid)); },
       pull: function (code, admin) { return F.getDoc(d(code, admin ? 'private' : 'shared', 'main')).then(function (s) { return s.exists() ? s.data() : null; }); },
+      drafts: function (code) { return F.getDocs(col(code, 'drafts')).then(rows).then(function (l) { l.forEach(function (x) { x.id = x.uid; }); return l; }); },
+      putDraft: function (code, id, rev, data) { return F.setDoc(d(code, 'drafts', id), { rev: rev, updated: Date.now(), by: me().uid, d: data }); },
+      months: function (code) { return F.getDocs(col(code, 'months')).then(rows).then(function (l) { l.forEach(function (x) { delete x.uid; delete x.by; }); return l; }); },
+      publish: function (code, ym, doc) { return F.setDoc(d(code, 'months', ym), Object.assign({}, doc, { by: me().uid })); },
+      unpublish: function (code, ym) { return F.deleteDoc(d(code, 'months', ym)); },
       push: function (code, rev, priv, pub) {
         var b = F.writeBatch(db), head = { rev: rev, updated: Date.now(), by: me().uid };
         b.set(d(code, 'private', 'main'), Object.assign({}, priv, head));
         b.set(d(code, 'shared', 'main'), Object.assign({}, pub, head));
         return b.commit();
       }
-    }, { space: 25, mine: 25, create: 25, status: 25, request: 25, cancel: 25, requests: 25, members: 25, approve: 25, decline: 25, setAdmin: 25, remove: 25, leave: 25, pull: 45, push: 60 });
+    }, { space: 25, mine: 25, create: 25, status: 25, request: 25, cancel: 25, requests: 25, members: 25, approve: 25, decline: 25, setAdmin: 25, remove: 25, leave: 25, pull: 45, push: 60, drafts: 45, putDraft: 60, months: 45, publish: 60, unpublish: 25 });
   };
 })();

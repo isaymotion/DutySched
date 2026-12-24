@@ -10,14 +10,16 @@ window.HOWTO = {
   quick: ['around', 'sync', 'month', 'roster', 'holidays', 'display', 'backup'],
   topics: [
     {
-      id: 'month', title: 'See the month', summary: 'Who is available, and which days are holidays',
+      id: 'month', title: 'Fill the duty grid', summary: 'Assign duties, check warnings, publish',
       body: [
-        { steps: ['Tap **Month**.', 'Use the two buttons at the top to go to the month before or after.', 'Look for the shaded days. Weekends and holidays are marked, and the names under a day are residents who are on leave or asked for the day off.'] },
-        'Below the calendar are the **duty pool** (the residents who can take duties that month) and the month’s list of leaves and requests.',
-        'Home shows what is still missing before the month is ready.'
+        'Residents see the published duties here. The steps below are for people who can edit.',
+        { h: 'Set the rules first' }, { steps: ['Tap **Posts and rules** in the menu.', 'Check each duty row: the shift, times, number of residents and year levels.', 'Set the free nights between overnights, then tap **Save and confirm**.'] },
+        { h: 'Assign a duty' }, { steps: ['Tap **Month**, then the duty you want to fill.', 'Tap a name. The best choices come first, and any problem is written under the name.', 'Tap **Done**.'] },
+        'A name in red has a warning. Open the list of warnings to see why. You can keep the assignment if you decide it is fine.',
+        { h: 'Publish the month' }, 'Tap **Publish** under the grid when it is ready. Until then it is a draft that residents cannot see. If you change it later, publish it again.'
       ],
       tour: [
-        { quick: true, at: '#/about', target: ['.tabbar a[href="#/month"]', '#sidenav a[href="#/month"]'], title: 'Start with the month', text: 'Month shows weekends, holidays, who is away each day, and who can take duties.' }
+        { quick: true, at: '#/about', target: ['.tabbar a[href="#/month"]', '#sidenav a[href="#/month"]'], title: 'Start with the month', text: 'Month has the duties, weekends, holidays and who is away each day.' }
       ]
     },
     {

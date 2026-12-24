@@ -4,6 +4,18 @@
    then bump APP_META.version, VERSION in sw.js, and "Latest version" in the footer / README. */
 window.APP_CHANGELOG = [
   {
+    version: '1.8.0',
+    date: '2026-12-24',
+    title: 'The duty grid',
+    items: [
+      { type: 'feature', text: 'Duty grid: tap a duty in Month and choose who takes it. The residents with no warnings and the fewest overnights come first.', href: '#/month' },
+      { type: 'feature', text: 'Warnings for back-to-back overnights, too few free nights, leave and requests, year level and double duties. They never block you.' },
+      { type: 'feature', text: 'Posts and rules: set the duty rows, times, headcount, year levels and spacing. The values there now are only a starting point.', href: '#/rules' },
+      { type: 'feature', text: 'Tally of overnights, weekends, holidays and ACIU duties for each resident.' },
+      { type: 'feature', text: 'Publish: residents see a month only after the chief resident publishes it.' }
+    ]
+  },
+  {
     version: '1.7.1',
     date: '2026-12-24',
     title: 'Signing out clears everything',

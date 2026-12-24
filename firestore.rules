@@ -4,7 +4,7 @@ rules_version = '2';
 //   /batches/{b}/…   Batch Tickler  (unchanged from its 1.21.0 rules)
 //   /programs/{p}/…  Psych Tickler  (1.0.0)
 //   /programs/{p}/manual, manualParts   MMWGH Manual (1.23.0); it uses Psych Tickler's member list
-//   /duty/{d}/…      DutySched      (1.7.0)
+//   /duty/{d}/…      DutySched      (1.8.0: drafts and published months)
 // Paste this whole file into Firebase console › Databases & Storage › Firestore › Rules, then Publish.
 // Never paste an older file again: it would switch the newer apps off. The same file is kept in all four repos.
 service cloud.firestore {
@@ -403,6 +403,33 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly(['rev', 'updated', 'by', 'roster', 'away', 'hol']);
         allow update: if dIsAdmin(p) && dMainOk() && request.resource.data.rev == resource.data.rev + 1
           && request.resource.data.keys().hasOnly(['rev', 'updated', 'by', 'roster', 'away', 'hol']);
+      }
+
+      // Duty grid (1.8.0). drafts/rules = the duty rules, drafts/YYYY-MM = a month being prepared: admins only, rev goes up by one.
+      match /drafts/{id} {
+        function draftOk() {
+          return id.matches('^(rules|20[0-9]{2}-(0[1-9]|1[0-2]))$')
+            && request.resource.data.keys().hasOnly(['rev', 'updated', 'by', 'd'])
+            && request.resource.data.by == request.auth.uid && request.resource.data.updated is number
+            && request.resource.data.rev is int && request.resource.data.d is map;
+        }
+        allow read: if dIsAdmin(p);
+        allow create: if dIsAdmin(p) && draftOk() && request.resource.data.rev == 1;
+        allow update: if dIsAdmin(p) && draftOk() && request.resource.data.rev == resource.data.rev + 1;
+      }
+      // A published month: every member reads it. Names, year levels and duties only.
+      match /months/{month} {
+        allow read: if dIsMember(p) || isAdmin();
+        allow create, update: if dIsAdmin(p)
+          && month.matches('^20[0-9]{2}-(0[1-9]|1[0-2])$')
+          && request.resource.data.keys().hasOnly(['v', 'month', 'published', 'by', 'note', 'slots', 'people', 'shifts'])
+          && request.resource.data.v == 1 && request.resource.data.month == month
+          && request.resource.data.by == request.auth.uid && request.resource.data.published is string
+          && shortText(request.resource.data.note, 500)
+          && request.resource.data.slots is list && request.resource.data.slots.size() <= 60
+          && request.resource.data.people is list && request.resource.data.people.size() <= 200
+          && request.resource.data.shifts is list && request.resource.data.shifts.size() <= 1500;
+        allow delete: if dIsAdmin(p);
       }
     }
   }

@@ -706,7 +706,7 @@
        hol      {added: [{date, name, kind}], hidden: ['YYYY-MM-DD|Name', ...]}
      No resident's name is ever in this repository. Built-in data: window.HOLIDAYS (data/holidays.js),
      window.HOSPITAL (data/hospital.js, shared with the other apps).
-     Duty posts, shifts and spacing rules are NOT here yet: they wait for the chief resident's answers.
+       rules, duty, pubs   see DUTY GRID below
      =================================================================================== */
   var HOSP = window.HOSPITAL || {};
   var WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -797,6 +797,13 @@
   }
 
   /* ----- Home ----- */
+  function homeDuty(ym) {   // the last lines of the checklist
+    function line(done, href, a, b) { return '<a class="check ' + (done ? 'is-done' : 'is-wait') + '" href="' + href + '"><span class="check__mark" aria-hidden="true">' + (done ? '✓' : '…') + '</span><span><strong>' + esc(a) + '</strong><span class="muted">' + esc(b) + '</span></span></a>'; }
+    if (!canEdit()) { var d = (store.get('pubs', null) || {})[ym]; return line(!!d, '#/month/' + ym, t(d ? 'duty.homePub' : 'duty.notYetH'), d ? tf('duty.pubOn', { when: fmtWhen(d.published) }) : t('duty.notYet')); }
+    var c = dutyCtx(ym), f = dutyFill(c), n = dutyIssues(c).length;
+    return line(!!c.rules.confirmed, '#/rules', t('home.rules'), t(c.rules.confirmed ? 'duty.homeRules' : 'home.rulesHint')) +
+      line(f.need > 0 && f.got >= f.need && !n, '#/month/' + ym, tf('duty.filled', { got: f.got, need: f.need }), tf(n === 1 ? 'duty.warn1' : 'duty.warnN', { n: n }));
+  }
   VIEWS.home = function () {
     var ym = defaultMonth(), pool = poolFor(ym), chief = roster().filter(function (r) { return monthStatus(r, ym) === 'chief'; })[0];
     var off = unavailInMonth(ym).length, hols = holidays().filter(function (h) { return h.date.slice(0, 7) === ym; });
@@ -807,7 +814,7 @@
           '<a class="check is-done" href="#/roster"><span class="check__mark" aria-hidden="true">✓</span><span><strong>' + esc(tf('home.pool', { n: pool.length })) + '</strong><span class="muted">' + esc(chief ? tf('home.chief', { name: displayName(chief) }) : t('home.noChief')) + '</span></span></a>' +
           '<a class="check is-done" href="#/holidays"><span class="check__mark" aria-hidden="true">✓</span><span><strong>' + esc(tf(hols.length === 1 ? 'home.hol1' : 'home.holN', { n: hols.length })) + '</strong><span class="muted">' + esc(t('home.holHint')) + '</span></span></a>' +
           '<a class="check' + (off ? ' is-done' : '') + '" href="#/month/' + ym + '"><span class="check__mark" aria-hidden="true">' + (off ? '✓' : '·') + '</span><span><strong>' + esc(tf(off === 1 ? 'home.off1' : 'home.offN', { n: off })) + '</strong><span class="muted">' + esc(t('home.offHint')) + '</span></span></a>' +
-          '<a class="check is-wait" href="#/rules"><span class="check__mark" aria-hidden="true">…</span><span><strong>' + esc(t('home.rules')) + '</strong><span class="muted">' + esc(t('home.rulesHint')) + '</span></span></a>' +
+          homeDuty(ym) +
         '</div>' +
         '<div class="hubs">' + tiles.map(function (n) { return hubTile(n.href, n.icon, navLabel(n)); }).join('') + '</div>' + homeNews() +
       '</div>';
@@ -881,7 +888,7 @@
   /* ----- Month: calendar with weekends, holidays and who is unavailable ----- */
   VIEWS.month = function (ym) {
     if (!validMonth(ym)) ym = defaultMonth();
-    var p = ym.split('-'), first = new Date(+p[0], +p[1] - 1, 1).getDay(), n = daysIn(ym), names = {}, cells = '';
+    var p = ym.split('-'), first = new Date(+p[0], +p[1] - 1, 1).getDay(), n = daysIn(ym), names = {}, cells = '', g = gridModel(ym);
     roster().forEach(function (r) { names[r.id] = displayName(r); });
     for (var i = 0; i < first; i++) cells += '<div class="cal__day is-blank" aria-hidden="true"></div>';
     for (var d = 1; d <= n; d++) {
@@ -890,6 +897,7 @@
       cells += '<div class="' + cls + '"><span class="cal__n"><span class="cal__wd">' + WD[dow] + ' </span>' + d + '</span>' +
         hs.map(function (h) { return '<span class="cal__hol' + (h.tentative ? ' is-tentative' : '') + '">' + esc(h.name) + '</span>'; }).join('') +
         us.map(function (u) { return '<span class="cal__off cal__off--' + esc(u.kind) + '" title="' + esc(t('off.kind.' + u.kind) + (u.note ? ': ' + u.note : '')) + '">' + esc(names[u.rid] || '?') + '</span>'; }).join('') +
+        (g ? '<div class="dday">' + g.slots.map(function (s) { return cellHTML(g, s, iso, true); }).join('') + '</div>' : '') +   // phones: duties sit in the day list; wider screens use the grid
         '</div>';
     }
     for (i = (first + n) % 7; i && i < 7; i++) cells += '<div class="cal__day is-blank" aria-hidden="true"></div>';
@@ -901,10 +909,10 @@
         '<p>' + esc(tf('month.summary', { days: n, weekend: wk, hol: hols.length, pool: pool.length })) + '</p>' +
         '<div class="month__nav"><a class="btn" href="#/month/' + addMonths(ym, -1) + '" aria-label="' + esc(t('month.prev')) + '">‹ ' + esc(monthLabel(addMonths(ym, -1)).split(' ')[0]) + '</a>' +
         '<a class="btn" href="#/month/' + addMonths(ym, 1) + '" aria-label="' + esc(t('month.next')) + '">' + esc(monthLabel(addMonths(ym, 1)).split(' ')[0]) + ' ›</a></div></header>' +
-      '<div class="callout callout--wait"><p class="callout__title">' + esc(t('month.gridTitle')) + '</p>' + esc(t('month.gridText')) + '</div>' +
+      dutyTop(g, ym) + '<h2 class="dcal-h">' + esc(t('duty.calH')) + '</h2>' +
       '<div class="cal" role="list" aria-label="' + esc(monthLabel(ym)) + '"><div class="cal__head" aria-hidden="true">' + WD.map(function (w) { return '<span>' + w + '</span>'; }).join('') + '</div><div class="cal__grid">' + cells + '</div></div>' +
       '<p class="legend muted"><span class="lg lg--weekend"></span>' + esc(t('month.lgWeekend')) + ' <span class="lg lg--hol"></span>' + esc(t('month.lgHol')) + ' <span class="cal__off">' + esc(t('month.lgName')) + '</span> ' + esc(t('month.lgOff')) + '</p>' +
-      '<div class="month__cols"><section><h2>' + esc(tf('month.poolTitle', { n: pool.length })) + '</h2>' +
+      (g ? tallyTable(g, ym) : '') + '<div class="month__cols"><section><h2>' + esc(tf('month.poolTitle', { n: pool.length })) + '</h2>' +
         (chief.length ? '<p class="muted">' + esc(tf('month.chiefLine', { name: chief.map(displayName).join(', ') })) + '</p>' : '') +
         '<div class="list">' + pool.map(function (r) { return '<a class="item" href="#/resident/' + encodeURIComponent(r.id) + '"><span class="item__main"><strong>' + esc(r.name) + '</strong><span class="muted">' + esc(yearName(r.year)) + '</span></span>' + statusPill(r, ym) + '</a>'; }).join('') + '</div></section>' +
       '<section><h2>' + esc(t('month.offTitle')) + '</h2>' +
@@ -934,16 +942,284 @@
         '<div class="form__acts"><button class="btn btn--solid" type="submit">' + esc(t('hol.add')) + '</button><p class="form__status" role="status" id="hol-status"></p></div></form></div>');
   };
 
-  /* ----- Posts and rules (placeholder until the rules are confirmed) ----- */
+  /* ===================== DUTY GRID (1.8.0) =====================
+     rules {confirmed: iso | '', minGap, maxNights, slots: [{id, post, type: 'night'|'day'|'24h', start, end, need, needOff, years: [..]}]}
+     duty  {'YYYY-MM': {a: {'<slot id>|<YYYY-MM-DD>': [resident id, ...]}, pub: {at: iso, sum} | null}}     drafts, for people who can edit
+     pubs  {'YYYY-MM': the published month document}                                                     what residents read
+     Rules only ever warn. They never stop an assignment: the chief resident decides. */
+  var DTYPES = ['night', 'day', '24h'];
+  function defaultRules() {   // starting values only: every one can be changed on #/rules, and the app says so until they are confirmed
+    return { confirmed: '', minGap: 2, maxNights: 0, slots: (HOSP.posts || []).map(function (p) { return { id: 's-' + p.code.toLowerCase(), post: p.code, type: 'night', start: '17:00', end: '08:00', need: 1, needOff: 1, years: (HOSP.yearLevels || [1, 2, 3]).slice() }; }) };
+  }
+  function int0(v, d, max) { v = parseInt(v, 10); return isNaN(v) || v < 0 ? d : Math.min(v, max); }
+  function hm(v, d) { return /^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? v : d; }
+  function cleanSlot(s) { return { id: str(s.id, 40), post: str(s.post, 40), type: DTYPES.indexOf(s.type) > -1 ? s.type : 'night', start: hm(s.start, '17:00'), end: hm(s.end, '08:00'), need: int0(s.need, 1, 20), needOff: int0(s.needOff, 1, 20), years: (Array.isArray(s.years) ? s.years : []).map(Number).filter(Boolean).sort() }; }
+  function cleanRules(r) { return r && typeof r === 'object' && Array.isArray(r.slots) ? { confirmed: str(r.confirmed, 30), minGap: int0(r.minGap, 2, 14), maxNights: int0(r.maxNights, 0, 31), slots: list0(r.slots).map(cleanSlot).filter(function (s) { return s.id && s.post; }) } : null; }
+  function cleanMonth(m) {
+    var a = {}, src = (m && m.a) || {}, p = m && m.pub;
+    Object.keys(src).sort().forEach(function (k) { var v = Array.isArray(src[k]) ? src[k].filter(function (x) { return typeof x === 'string' && x; }) : []; if (v.length && /\|\d{4}-\d{2}-\d{2}$/.test(k)) a[k] = v; });
+    return { a: a, pub: p && p.at ? { at: str(p.at, 30), sum: str(p.sum, 20) } : null };
+  }
+  function rules() { return cleanRules(store.get('rules', null)) || defaultRules(); }
+  function dutyAll() { var d = store.get('duty', null); return d && typeof d === 'object' ? d : {}; }
+  function dutyMonth(ym) { return cleanMonth(dutyAll()[ym]); }
+  function saveMonth(ym, m) { var d = dutyAll(); m = cleanMonth(m); if (Object.keys(m.a).length || m.pub) d[ym] = m; else delete d[ym]; store.set('duty', d); }
+  function cellKey(sid, iso) { return sid + '|' + iso; }
+  function cellAt(sid, iso) { return dutyMonth(iso.slice(0, 7)).a[cellKey(sid, iso)] || []; }
+  function isNight(s) { return s.type !== 'day'; }   // a 24-hour duty also covers the night
+  function isOffDay(iso) { var w = new Date(iso + 'T00:00:00').getDay(); return w === 0 || w === 6 || holidaysOn(iso).length > 0; }
+  function needOn(s, iso) { return isOffDay(iso) ? s.needOff : s.need; }
+  function addDays(iso, n) { var d = new Date(iso + 'T00:00:00'); d.setDate(d.getDate() + n); return isoDate(d); }
+  function dayGap(a, b) { return Math.round((new Date(b + 'T00:00:00') - new Date(a + 'T00:00:00')) / 864e5); }
+  function monthDays(ym) { var o = []; for (var d = 1; d <= daysIn(ym); d++) o.push(ym + '-' + pad2(d)); return o; }
+  function slotName(s) { return s.post + (s.type === 'night' ? '' : ' ' + t('duty.t.' + s.type)); }
+  function nameOf(id) { var r = resident(id); return r ? displayName(r) : t('duty.gone'); }
+
+  /* Everything the checks need for one month, read once. The months before and after count too, so 31 December and 1 January are seen as neighbours. */
+  function dutyCtx(ym) {
+    var R = rules(), by = {}, sl = {}, m = dutyMonth(ym), off = {};
+    R.slots.forEach(function (s) { sl[s.id] = s; });
+    [addMonths(ym, -1), ym, addMonths(ym, 1)].forEach(function (x) {
+      var a = x === ym ? m.a : dutyMonth(x).a;
+      Object.keys(a).forEach(function (k) { var p = k.split('|'), s = sl[p[0]]; if (s) a[k].forEach(function (id) { (by[id] = by[id] || []).push({ slot: s, iso: p[1] }); }); });
+    });
+    monthDays(ym).forEach(function (d) { off[d] = isOffDay(d); });
+    return { ym: ym, rules: R, slots: R.slots, m: m, by: by, off: off };
+  }
+  /* What is wrong with resident `id` taking slot `s` on `iso`: a list of short sentences, empty when fine. */
+  function dutyWarn(c, id, s, iso) {
+    var r = resident(id), out = [], nights = 0, near = 0;
+    if (!r) return [t('duty.w.gone')];
+    if (isChiefOn(r, iso)) out.push(t('duty.w.chief')); else if (!isActiveOn(r, iso)) out.push(t('duty.w.out'));
+    unavailOn(iso).filter(function (u) { return u.rid === id; }).slice(0, 1).forEach(function (u) { out.push(tf('duty.w.away', { kind: t('off.kind.' + u.kind).toLowerCase() })); });
+    if (!out.length && isNight(s) && unavailOn(addDays(iso, 1)).some(function (u) { return u.rid === id; })) out.push(t('duty.w.awayNext'));
+    if (s.years.length && s.years.indexOf(+r.year) < 0) out.push(tf('duty.w.year', { year: yearName(r.year).toLowerCase(), post: s.post }));
+    (c.by[id] || []).forEach(function (d) {
+      if (d.iso === iso && d.slot.id !== s.id) out.push(tf('duty.w.same', { post: d.slot.post }));
+      if (!isNight(d.slot)) return;
+      if (d.iso.slice(0, 7) === c.ym && !(d.iso === iso && d.slot.id === s.id)) nights++;
+      if (isNight(s) && d.iso !== iso) { var g = Math.abs(dayGap(d.iso, iso)); if (!near || g < near) near = g; }
+    });
+    if (near === 1) out.push(t('duty.w.back')); else if (near && near - 1 < c.rules.minGap) out.push(tf(near === 2 ? 'duty.w.gap1' : 'duty.w.gapN', { n: near - 1, min: c.rules.minGap }));
+    if (isNight(s) && c.rules.maxNights && nights + 1 > c.rules.maxNights) out.push(tf('duty.w.max', { n: nights + 1, max: c.rules.maxNights }));
+    return out;
+  }
+  function dutyIssues(c) {
+    var out = [], order = {}; c.slots.forEach(function (s, i) { order[s.id] = i; });
+    Object.keys(c.m.a).forEach(function (k) {
+      var p = k.split('|'), s = c.slots[order[p[0]]]; if (!s) return;
+      c.m.a[k].forEach(function (id) { var w = dutyWarn(c, id, s, p[1]); if (w.length) out.push({ slot: s, iso: p[1], id: id, w: w }); });
+    });
+    return out.sort(function (a, b) { return a.iso < b.iso ? -1 : a.iso > b.iso ? 1 : order[a.slot.id] - order[b.slot.id]; });
+  }
+  function dutyFill(c) {
+    var need = 0, got = 0;
+    monthDays(c.ym).forEach(function (d) { c.slots.forEach(function (s) { var n = c.off[d] ? s.needOff : s.need; need += n; got += Math.min(n, (c.m.a[cellKey(s.id, d)] || []).length); }); });
+    return { need: need, got: got };
+  }
+  function tallyRows(ids, list) {   // list: [{id, slot, iso}]
+    var T = {}; ids.forEach(function (id) { T[id] = { id: id, all: 0, night: 0, wknd: 0, hol: 0, aciu: 0 }; });
+    list.forEach(function (x) {
+      var r = T[x.id]; if (!r) return; var w = new Date(x.iso + 'T00:00:00').getDay();
+      r.all++; if (isNight(x.slot)) r.night++; if (w === 0 || w === 6) r.wknd++; if (holidaysOn(x.iso).length) r.hol++; if (/^ACIU/i.test(x.slot.post)) r.aciu++;
+    });
+    return ids.map(function (id) { return T[id]; });
+  }
+
+  /* One shape for both readers and editors: slots, cells, names. */
+  function gridModel(ym) {
+    if (canEdit()) {
+      var c = dutyCtx(ym), bad = {}, iss = dutyIssues(c);
+      iss.forEach(function (x) { bad[cellKey(x.slot.id, x.iso) + '|' + x.id] = x.w; });
+      return { edit: true, ctx: c, slots: c.slots, a: c.m.a, bad: bad, issues: iss, name: nameOf, need: function (s, d) { return c.off[d] ? s.needOff : s.need; } };
+    }
+    var doc = (store.get('pubs', null) || {})[ym]; if (!doc) return null;
+    var a = {}, n = {};
+    list0(doc.people).forEach(function (p) { n[p.key] = str(p.short || p.name, 60); });
+    list0(doc.shifts).forEach(function (x) { if (Array.isArray(x.who)) a[cellKey(x.slot, x.date)] = x.who; });
+    return { edit: false, doc: doc, slots: list0(doc.slots).map(cleanSlot), a: a, bad: {}, issues: [], name: function (id) { return n[id] || '?'; }, need: function () { return 0; } };
+  }
+  function cellHTML(g, s, d, chip) {
+    var who = g.a[cellKey(s.id, d)] || [], need = g.need(s, d), warned = false;
+    var names = who.map(function (id) { var w = g.bad[cellKey(s.id, d) + '|' + id]; if (w) warned = true; return '<span class="dn' + (w ? ' is-warn' : '') + '">' + (w ? '<span aria-hidden="true">! </span>' : '') + esc(g.name(id)) + '</span>'; }).join('');
+    var open = Math.max(0, need - who.length), label = slotName(s) + ', ' + shortDate(d) + ': ' + (who.length ? who.map(g.name).join(', ') : t('duty.nobody')) + (warned ? '. ' + t('duty.hasWarn') : '') + (open ? '. ' + tf('duty.openN', { n: open }) : '');
+    var inner = (chip ? '<span class="dslot">' + esc(slotName(s)) + '</span>' : '') + names + (open ? '<span class="dopen" aria-hidden="true">' + (g.edit ? '+' : '–') + (open > 1 ? open : '') + '</span>' : '');
+    if (!g.edit) return chip ? (who.length ? '<span class="dcell">' + inner + '</span>' : '') : '<span class="dcell">' + inner + '</span>';
+    return '<button type="button" class="dcell' + (open ? ' is-open' : '') + (warned ? ' is-warn' : '') + (!need && !who.length ? ' is-none' : '') + '" data-duty="' + esc(cellKey(s.id, d)) + '" aria-label="' + esc(label) + '">' + (inner || '<span aria-hidden="true">·</span>') + '</button>';
+  }
+  function gridTable(g, ym) {
+    var days = monthDays(ym);
+    return '<div class="dgrid table-wrap" id="dgrid" tabindex="0" role="region" aria-label="' + esc(tf('duty.gridOf', { month: monthLabel(ym) })) + '"><table><thead><tr><th scope="col">' + esc(t('rules.post')) + '</th>' +
+      days.map(function (d) { var o = isOffDay(d), h = holidaysOn(d)[0]; return '<th scope="col" class="' + (h ? 'is-holiday' : o ? 'is-weekend' : '') + '"' + (h ? ' title="' + esc(h.name) + '"' : '') + '><span>' + WD[new Date(d + 'T00:00:00').getDay()] + '</span> ' + (+d.slice(8)) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      g.slots.map(function (s) { return '<tr><th scope="row"><strong>' + esc(slotName(s)) + '</strong><span class="muted">' + esc(s.start + '–' + s.end) + '</span></th>' + days.map(function (d) { return '<td class="' + (isOffDay(d) ? 'is-off' : '') + '">' + cellHTML(g, s, d) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>';
+  }
+  function tallyTable(g, ym) {
+    var sl = {}, list = [], ids; g.slots.forEach(function (s) { sl[s.id] = s; });
+    Object.keys(g.a).forEach(function (k) { var p = k.split('|'); if (sl[p[0]]) g.a[k].forEach(function (id) { list.push({ id: id, slot: sl[p[0]], iso: p[1] }); }); });
+    if (g.edit) ids = poolFor(ym).sort(byYearThenName).map(function (r) { return r.id; });
+    else { var seen = {}; list.forEach(function (x) { seen[x.id] = 1; }); ids = Object.keys(seen).sort(function (a, b) { return g.name(a).localeCompare(g.name(b)); }); }
+    if (!ids.length) return '';
+    return '<h2>' + esc(t('duty.tally')) + '</h2><p class="muted">' + esc(t('duty.tallyText')) + '</p><div class="table-wrap dtally"><table><thead><tr>' + ['name', 'all', 'night', 'wknd', 'hol', 'aciu'].map(function (k) { return '<th scope="col">' + esc(t('duty.c.' + k)) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      tallyRows(ids, list).map(function (r) { return '<tr><th scope="row">' + esc(g.name(r.id)) + '</th>' + ['all', 'night', 'wknd', 'hol', 'aciu'].map(function (k) { return '<td>' + r[k] + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>';
+  }
+  /* The part of the month page above the calendar. */
+  function dutyTop(g, ym) {
+    if (!g) return '<div class="callout callout--wait"><p class="callout__title">' + esc(t('duty.notYetH')) + '</p>' + esc(t('duty.notYet')) + '</div>';
+    if (!g.edit) return '<p class="muted">' + esc(tf('duty.pubOn', { when: fmtWhen(g.doc.published) })) + '</p>' + (g.doc.note ? '<div class="callout">' + esc(g.doc.note) + '</div>' : '') + gridTable(g, ym);
+    if (!roster().length) return '<div class="callout callout--wait"><p class="callout__title">' + esc(t('roster.emptyTitle')) + '</p><a href="#/roster">' + esc(t('nav.roster')) + '</a></div>';
+    var f = dutyFill(g.ctx), pub = g.ctx.m.pub, changed = pub && pub.sum !== pubSum(ym), c = cst();
+    return (g.ctx.rules.confirmed ? '' : '<div class="callout callout--wait"><p class="callout__title">' + esc(t('duty.draftRulesH')) + '</p>' + esc(t('duty.draftRules')) + ' <a href="#/rules">' + esc(t('duty.openRules')) + '</a></div>') +
+      (isSynced() && c.planErr ? '<div class="callout callout--caution"><p class="callout__title">' + esc(t('duty.planErrH')) + '</p>' + esc(t('duty.planErr')) + '</div>' : '') +
+      '<p class="dstat"><strong>' + esc(tf('duty.filled', { got: f.got, need: f.need })) + '</strong> · ' + esc(tf(g.issues.length === 1 ? 'duty.warn1' : 'duty.warnN', { n: g.issues.length })) + '</p>' +
+      gridTable(g, ym) +
+      (g.issues.length ? '<details class="dissues" id="dissues"><summary>' + esc(tf(g.issues.length === 1 ? 'duty.warn1' : 'duty.warnN', { n: g.issues.length })) + '</summary><div class="list">' + g.issues.map(function (x) { return '<button type="button" class="item" data-duty="' + esc(cellKey(x.slot.id, x.iso)) + '"><span class="item__main"><strong>' + esc(shortDate(x.iso) + ' · ' + slotName(x.slot) + ' · ' + nameOf(x.id)) + '</strong><span class="muted">' + esc(x.w.join(' ')) + '</span></span></button>'; }).join('') + '</div></details>' : '') +
+      '<div class="form__acts dpub">' + (isSynced() ? '<button type="button" class="btn btn--solid" id="d-pub"' + (c.planErr ? ' disabled' : '') + '>' + esc(tf(pub ? 'duty.pubAgain' : 'duty.publish', { month: monthLabel(ym) })) + '</button>' + (pub ? '<button type="button" class="btn" id="d-unpub">' + esc(t('duty.unpublish')) + '</button>' : '') + '<span class="muted">' + esc(pub ? tf(changed ? 'duty.pubOld' : 'duty.pubOn', { when: fmtWhen(pub.at) }) : t('duty.pubNo')) + '</span>'
+        : '<span class="muted">' + esc(t('duty.pubNeed')) + ' <a href="#/sync">' + esc(t('nav.sync')) + '</a></span>') + '<p class="form__status" role="status" id="d-status"></p></div>';
+  }
+
+  /* The published copy: names, year levels and duties. No emails, notes, reasons or warnings. */
+  function pubDoc(ym) {
+    var c = dutyCtx(ym), used = {}, shifts = [];
+    monthDays(ym).forEach(function (d) { c.slots.forEach(function (s) {
+      var who = (c.m.a[cellKey(s.id, d)] || []).filter(resident); if (!who.length) return;
+      who.forEach(function (id) { used[id] = 1; });
+      shifts.push({ date: d, slot: s.id, post: s.post, type: s.type, start: s.start, end: s.end, who: who });
+    }); });
+    return { v: 1, month: ym, note: '', slots: c.slots, shifts: shifts, people: roster().filter(function (r) { return used[r.id]; }).map(function (r) { return { key: r.id, name: r.name, short: displayName(r), year: +r.year || 1 }; }) };
+  }
+  function pubSum(ym) { var s = JSON.stringify(pubDoc(ym)), h = 5381; for (var i = 0; i < s.length; i++) h = (h * 33 ^ s.charCodeAt(i)) >>> 0; return h.toString(36); }
+
+  /* ---- Assign sheet: one duty, everyone in the pool, the best choices first ---- */
+  var dutyDlg = null;
+  function closeDuty() { if (dutyDlg) { var d = dutyDlg; dutyDlg = null; if (d.close) d.close(); d.remove(); } }
+  window.addEventListener('hashchange', closeDuty);
+  function openDuty(key) {
+    var p = key.split('|'), iso = p[1], s = rules().slots.filter(function (x) { return x.id === p[0]; })[0]; if (!s || !canEdit()) return;
+    closeDuty();
+    var dlg = dutyDlg = document.createElement('dialog'); dlg.className = 'ddlg'; dlg.setAttribute('aria-labelledby', 'ddlg-h'); document.body.appendChild(dlg);
+    function paint() {
+      var ym = iso.slice(0, 7), c = dutyCtx(ym), on = c.m.a[key] || [], top = dlg.querySelector('.ddlg__list'), y = top ? top.scrollTop : 0, focus = document.activeElement && document.activeElement.getAttribute('data-who');
+      var people = roster().filter(function (r) { return on.indexOf(r.id) > -1 || (isActiveOn(r, iso) && !isChiefOn(r, iso)); }).map(function (r) {
+        var mine = (c.by[r.id] || []).filter(function (d) { return d.iso.slice(0, 7) === ym; });
+        return { r: r, on: on.indexOf(r.id) > -1, w: dutyWarn(c, r.id, s, iso), n: mine.length, nights: mine.filter(function (d) { return isNight(d.slot); }).length };
+      });
+      on.filter(function (id) { return !resident(id); }).forEach(function (id) { people.push({ r: { id: id, name: t('duty.gone'), year: 0 }, on: true, w: [t('duty.w.gone')], n: 0, nights: 0 }); });
+      if (!dlg._order) { people.sort(function (a, b) { return (b.on - a.on) || ((a.w.length ? 1 : 0) - (b.w.length ? 1 : 0)) || (a.nights - b.nights) || (a.n - b.n) || a.r.name.localeCompare(b.r.name); }); dlg._order = people.map(function (x) { return x.r.id; }); }
+      else people.sort(function (a, b) { return dlg._order.indexOf(a.r.id) - dlg._order.indexOf(b.r.id); });   // rows stay put while you tap
+      var need = needOn(s, iso), h = holidaysOn(iso)[0];
+      dlg.innerHTML = '<div class="ddlg__head"><div><h2 id="ddlg-h">' + esc(slotName(s) + ' · ' + shortDate(iso)) + '</h2><p class="muted">' + esc(t('duty.t.' + s.type) + ', ' + s.start + '–' + s.end + ' · ' + tf('duty.needs', { got: on.length, need: need }) + (h ? ' · ' + h.name : '')) + '</p></div><button type="button" class="btn sheet__done" data-close>' + esc(t('duty.done')) + '</button></div><div class="ddlg__list">' +
+        people.map(function (x) { return '<button type="button" class="item" data-who="' + esc(x.r.id) + '" aria-pressed="' + x.on + '"><span class="dtick" aria-hidden="true">' + (x.on ? '✓' : '') + '</span><span class="item__main"><strong>' + esc(x.r.id && resident(x.r.id) ? displayName(x.r) : x.r.name) + '</strong><span class="muted">' + esc((x.r.year ? yearName(x.r.year) + ' · ' : '') + tf('duty.count', { n: x.n, nights: x.nights })) + '</span>' + (x.w.length ? '<span class="dw">' + esc(x.w.join(' ')) + '</span>' : '') + '</span></button>'; }).join('') + '</div>';
+      dlg.querySelector('.ddlg__list').scrollTop = y;
+      if (focus) { var f = Array.prototype.filter.call(dlg.querySelectorAll('[data-who]'), function (b) { return b.getAttribute('data-who') === focus; })[0]; if (f) f.focus(); }
+    }
+    dlg.addEventListener('click', function (e) {
+      if (e.target === dlg || (e.target.closest && e.target.closest('[data-close]'))) { closeDuty(); return; }
+      var b = e.target.closest && e.target.closest('[data-who]'); if (!b) return;
+      var id = b.getAttribute('data-who'), ym = iso.slice(0, 7), m = dutyMonth(ym), l = (m.a[key] || []).slice(), at = l.indexOf(id);
+      if (at > -1) l.splice(at, 1); else l.push(id);
+      m.a[key] = l; saveMonth(ym, m); paint(); redrawMonth();
+    });
+    dlg.addEventListener('close', function () { if (dutyDlg === dlg) dutyDlg = null; dlg.remove(); var c = Array.prototype.filter.call(main.querySelectorAll('[data-duty]'), function (b) { return b.getAttribute('data-duty') === key && b.offsetParent; })[0]; if (c) c.focus({ preventScroll: true }); });
+    paint(); if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
+  }
+  function redrawMonth() {   // same page, same places
+    if (parts()[0] !== 'month') return;
+    var g = document.getElementById('dgrid'), x = g ? g.scrollLeft : 0, d = document.getElementById('dissues'), open = d && d.open;
+    route({ keepScroll: true });
+    if ((g = document.getElementById('dgrid'))) g.scrollLeft = x;
+    if (open && (d = document.getElementById('dissues'))) d.open = true;
+  }
+  AFTER.month = function (ym) {
+    if (!validMonth(ym)) ym = defaultMonth();
+    function act(id, ask, fn) {
+      var b = document.getElementById(id); if (!b) return;
+      b.addEventListener('click', function () {
+        if (ask && !window.confirm(ask())) return;
+        b.disabled = true; say('d-status', t('duty.working'));
+        cloud().then(function (api) { if (!api.user()) throw { code: 'signed-out' }; return cloudSync({ force: true }).then(function () { return fn(api, cst().code); }); })
+          .then(function (m) { redrawMonth(); say('d-status', m); }, function (e) { b.disabled = false; say('d-status', errText(e), true); });
+      });
+    }
+    act('d-pub', function () { var c = dutyCtx(ym), f = dutyFill(c), n = dutyIssues(c).length; return tf('duty.askPub', { month: monthLabel(ym) }) + (f.got < f.need || n ? '\n\n' + tf('duty.askPubLeft', { open: f.need - f.got, warn: n }) : ''); }, function (api, code) {
+      var sum = pubSum(ym), at = new Date().toISOString();
+      return api.publish(code, ym, Object.assign(pubDoc(ym), { published: at })).then(function () { var m = dutyMonth(ym); m.pub = { at: at, sum: sum }; saveMonth(ym, m); return tf('duty.published', { month: monthLabel(ym) }); });
+    });
+    act('d-unpub', function () { return tf('duty.askUnpub', { month: monthLabel(ym) }); }, function (api, code) { return api.unpublish(code, ym).then(function () { var m = dutyMonth(ym); m.pub = null; saveMonth(ym, m); return t('duty.unpublished'); }); });
+  };
+
+  /* ---- Drafts and rules in the cloud: one document each, for admins; published months: for every member ---- */
+  function planNow() { var o = {}, r = cleanRules(store.get('rules', null)), d = dutyAll(); if (r) o.rules = r; Object.keys(d).sort().forEach(function (k) { if (validMonth(k)) o[k] = cleanMonth(d[k]); }); return o; }
+  function planSet(o) { applying = true; var d = {}; Object.keys(o).forEach(function (k) { if (k !== 'rules') d[k] = o[k]; }); if (o.rules) store.set('rules', o.rules); store.set('duty', d); applying = false; }
+  function pick3(b, l, r) { return same(l, b) ? r : same(r, b) ? l : (l || r); }
+  function mergePlan(b, l, r) {   // per duty cell, so two people can fill different days at the same time
+    var out = {}, keys = {}; [b, l, r].forEach(function (x) { Object.keys(x).forEach(function (k) { keys[k] = 1; }); });
+    Object.keys(keys).sort().forEach(function (k) {
+      if (k === 'rules') { var R = pick3(b.rules, l.rules, r.rules); if (R) out.rules = R; return; }
+      var B = b[k] || cleanMonth(null), L = l[k] || cleanMonth(null), Q = r[k] || cleanMonth(null), a = {}, cells = {};
+      [B, L, Q].forEach(function (x) { Object.keys(x.a).forEach(function (c) { cells[c] = 1; }); });
+      Object.keys(cells).forEach(function (c) { var v = pick3(B.a[c], L.a[c], Q.a[c]); if (v) a[c] = v; });
+      out[k] = cleanMonth({ a: a, pub: same(L.pub, B.pub) ? Q.pub : same(Q.pub, B.pub) ? L.pub : (!L.pub || (Q.pub && Q.pub.at > L.pub.at)) ? Q.pub : L.pub });
+    });
+    return out;
+  }
+  function syncPlan(api, code, tries) {
+    return api.drafts(code).then(function (docs) {
+      var rem = {}, rev = {}, loc = planNow(), base = store.get('planBase', null) || {};
+      docs.forEach(function (x) { rev[x.id] = x.rev || 0; var v = x.id === 'rules' ? cleanRules(x.d) : validMonth(x.id) ? cleanMonth(x.d) : null; if (v) rem[x.id] = v; });
+      var out = mergePlan(base, loc, rem), todo = Object.keys(out).filter(function (k) { return !same(out[k], rem[k]) && (rem[k] || k === 'rules' || Object.keys(out[k].a).length || out[k].pub); });
+      return todo.reduce(function (pr, k) { return pr.then(function () { return api.putDraft(code, k, (rev[k] || 0) + 1, out[k]); }); }, Promise.resolve()).then(function () {
+        var now = planNow(), fin = same(now, loc) ? out : mergePlan(loc, now, out);   // keep what was tapped while this was sending
+        planSet(fin); store.set('planBase', out); cset({ planErr: '' }); return !same(fin, now);
+      }, function (e) { if (/permission/i.test(String(e && e.code)) && tries > 0) return syncPlan(api, code, tries - 1); throw e; });
+    }).catch(function (e) { if (/permission/i.test(String(e && e.code))) { var was = cst().planErr; cset({ planErr: '1' }); return !was; } throw e; });   // the 1.8.0 security rules are not published yet: the roster still syncs, the grid stays on this device
+  }
+  function syncPubs(api, code) {
+    return api.months(code).then(function (l) { var o = {}; l.forEach(function (x) { if (validMonth(x.month)) o[x.month] = x; }); var ch = !same(o, store.get('pubs', null) || {}); store.set('pubs', o); return ch; },
+      function (e) { if (/permission/i.test(String(e && e.code))) return false; throw e; });
+  }
+
+  /* ----- Posts and rules: set by the chief resident ----- */
+  function slotRow(s) {
+    function sel(name, opts, v) { return '<select name="' + name + '">' + opts.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (o[0] === v ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select>'; }
+    function f(k, inner) { return '<label class="field field--xs"><span class="field__l">' + esc(t(k)) + '</span>' + inner + '</label>'; }
+    var posts = (HOSP.posts || []).map(function (p) { return [p.code, p.code + ' · ' + p.name]; });
+    if (!posts.some(function (p) { return p[0] === s.post; })) posts.push([s.post, s.post]);
+    return '<fieldset class="card dslotrow" data-slot="' + esc(s.id) + '"><legend class="sr-only">' + esc(slotName(s)) + '</legend><div class="field__row">' + f('rules.post', sel('post', posts, s.post)) + f('duty.type', sel('type', DTYPES.map(function (x) { return [x, t('duty.t.' + x)]; }), s.type)) + '</div><div class="field__row">' +
+      f('duty.start', '<input type="time" name="start" value="' + esc(s.start) + '" required>') + f('duty.end', '<input type="time" name="end" value="' + esc(s.end) + '" required>') + f('duty.need', '<input type="number" inputmode="numeric" name="need" min="0" max="20" value="' + s.need + '" required>') + f('duty.needOff', '<input type="number" inputmode="numeric" name="needOff" min="0" max="20" value="' + s.needOff + '" required>') + '</div>' +
+      '<div class="dyears"><span class="field__l">' + esc(t('duty.years')) + '</span>' + (HOSP.yearLevels || [1, 2, 3]).map(function (y) { return '<label><input type="checkbox" name="y' + y + '"' + (s.years.indexOf(y) > -1 ? ' checked' : '') + '> ' + esc(yearName(y)) + '</label>'; }).join('') + '<button type="button" class="link-btn" data-slotdel>' + esc(t('duty.rowDel')) + '</button></div></fieldset>';
+  }
   VIEWS.rules = function () {
-    var posts = HOSP.posts || [];
-    var pending = [1, 2, 3, 4, 5, 6];
-    return '<div class="wrap page"><header class="page__head"><h1>' + esc(t('nav.rules')) + '</h1><p>' + esc(t('rules.intro')) + '</p></header>' +
-      '<h2>' + esc(t('rules.posts')) + '</h2><div class="table-wrap"><table><thead><tr><th>' + esc(t('rules.code')) + '</th><th>' + esc(t('rules.post')) + '</th><th>' + esc(t('rules.shifts')) + '</th></tr></thead><tbody>' +
-        posts.map(function (p) { return '<tr><td><strong>' + esc(p.code) + '</strong></td><td>' + esc(p.name) + '</td><td class="muted">' + esc(t('rules.tbd')) + '</td></tr>'; }).join('') + '</tbody></table></div>' +
-      '<div class="callout callout--wait"><p class="callout__title">' + esc(t('rules.waitTitle')) + '</p>' + esc(t('rules.waitText')) + '</div>' +
-      '<ul class="prose">' + pending.map(function (i) { return '<li>' + rich(t('rules.p' + i)) + '</li>'; }).join('') + '</ul>' +
-      '<h2>' + esc(t('rules.fixed')) + '</h2><ul class="prose"><li>' + rich(t('rules.f1')) + '</li><li>' + rich(t('rules.f2')) + '</li></ul></div>';
+    var R = rules(), ed = canEdit(), head = '<div class="wrap page"><header class="page__head"><h1>' + esc(t('nav.rules')) + '</h1><p>' + esc(t(ed ? 'rules.intro' : 'rules.introRead')) + '</p></header>';
+    var fixed = '<h2>' + esc(t('rules.fixed')) + '</h2><ul class="prose"><li>' + rich(t('rules.f1')) + '</li><li>' + rich(t('rules.f2')) + '</li></ul></div>';
+    if (!ed) return head + '<h2>' + esc(t('rules.posts')) + '</h2><div class="table-wrap"><table><tbody>' + (HOSP.posts || []).map(function (p) { return '<tr><td><strong>' + esc(p.code) + '</strong></td><td>' + esc(p.name) + '</td></tr>'; }).join('') + '</tbody></table></div>' + fixed;
+    return head + (R.confirmed ? '<p class="muted">' + esc(tf('duty.confirmed', { when: fmtWhen(R.confirmed) })) + '</p>' : '<div class="callout callout--wait"><p class="callout__title">' + esc(t('duty.draftRulesH')) + '</p>' + esc(t('duty.draftText')) + '</div>') +
+      '<form id="d-rules" novalidate><h2>' + esc(t('duty.spacing')) + '</h2><div class="card form"><div class="field__row">' +
+        '<label class="field field--sm"><span class="field__l">' + esc(t('duty.minGap')) + '</span><input type="number" inputmode="numeric" name="minGap" min="0" max="14" value="' + R.minGap + '" required><span class="field__h">' + esc(t('duty.minGapH')) + '</span></label>' +
+        '<label class="field field--sm"><span class="field__l">' + esc(t('duty.maxNights')) + '</span><input type="number" inputmode="numeric" name="maxNights" min="0" max="31" value="' + R.maxNights + '" required><span class="field__h">' + esc(t('duty.maxNightsH')) + '</span></label></div></div>' +
+      '<h2>' + esc(t('duty.rows')) + '</h2><p class="muted">' + esc(t('duty.rowsH')) + '</p><div id="d-slots">' + R.slots.map(slotRow).join('') + '</div><p><button type="button" class="btn" id="d-add">' + icon('plus', 'btn__ico') + esc(t('duty.rowAdd')) + '</button></p>' +
+      '<div class="form__acts"><button type="submit" class="btn btn--solid" data-confirm="1">' + esc(t('duty.saveConfirm')) + '</button><button type="submit" class="btn">' + esc(t('duty.saveDraft')) + '</button><p class="form__status" role="status" id="d-rstatus"></p></div></form>' + fixed;
+  };
+  AFTER.rules = function () {
+    var f = document.getElementById('d-rules'); if (!f) return;
+    var box = document.getElementById('d-slots');
+    document.getElementById('d-add').addEventListener('click', function () { var s = defaultRules().slots[0]; s.id = uid('s'); box.insertAdjacentHTML('beforeend', slotRow(s)); box.lastElementChild.querySelector('select').focus(); });
+    box.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('[data-slotdel]')) e.target.closest('fieldset').remove(); });
+    f.addEventListener('submit', function (e) {
+      e.preventDefault(); if (!canEdit()) return;
+      var bad = f.querySelector(':invalid:not(fieldset)'); if (bad) { say('d-rstatus', t('duty.badRules'), true); bad.focus(); return; }
+      var slots = Array.prototype.map.call(box.querySelectorAll('[data-slot]'), function (x) {
+        function v(n) { return x.querySelector('[name=' + n + ']').value; }
+        return cleanSlot({ id: x.getAttribute('data-slot'), post: v('post'), type: v('type'), start: v('start'), end: v('end'), need: v('need'), needOff: v('needOff'), years: (HOSP.yearLevels || [1, 2, 3]).filter(function (y) { return x.querySelector('[name=y' + y + ']').checked; }) });
+      });
+      if (!slots.length) { say('d-rstatus', t('duty.noRows'), true); return; }
+      if (slots.some(function (s) { return !s.years.length; })) { say('d-rstatus', t('duty.noYears'), true); return; }
+      var ok = {}, d = dutyAll(), lost = 0; slots.forEach(function (s) { ok[s.id] = 1; });
+      Object.keys(d).forEach(function (ym) { d[ym] = cleanMonth(d[ym]); Object.keys(d[ym].a).forEach(function (k) { if (!ok[k.split('|')[0]]) { lost++; delete d[ym].a[k]; } }); });
+      if (lost && !window.confirm(tf('duty.askLost', { n: lost }))) return;
+      store.set('rules', cleanRules({ confirmed: e.submitter && e.submitter.getAttribute('data-confirm') ? new Date().toISOString() : rules().confirmed, minGap: f.minGap.value, maxNights: f.maxNights.value, slots: slots }));
+      if (lost) store.set('duty', d);
+      route({ keepScroll: true }); say('d-rstatus', t('f.saved'));
+    });
   };
 
   /* ===================== CLOUD SYNC (Firebase, 1.7.0) =====================
@@ -953,7 +1229,7 @@
      5 minutes), on Sync now, and a few seconds after an admin's change.
      Store: cloud {code, name, state: 'pending' | 'member' | 'removed', admin, last, err}; cloudBase {rev, data} = what the cloud
      held at the last sync, so changes made on two devices are merged one resident, leave or holiday at a time. */
-  var CCFG = window.CLOUD_CONFIG || {}, SYNC_EVERY = 5 * 60 * 1000, CLOUD_KEYS = ['cloud', 'cloudBase'];
+  var CCFG = window.CLOUD_CONFIG || {}, SYNC_EVERY = 5 * 60 * 1000, CLOUD_KEYS = ['cloud', 'cloudBase', 'planBase', 'pubs'];
   var cloudApi = null, cloudLoading = null, cloudLoadErr = '', cloudBusy = null, cloudAgain = false, pushTimer = null, syncPeople = null, syncFlash = '', syncStarted = false, applying = false;
   function cst() { var c = store.get('cloud', null); return c && typeof c === 'object' ? c : {}; }
   function cset(o) { var c = cst(); Object.keys(o).forEach(function (k) { c[k] = o[k]; }); store.set('cloud', c); return c; }
@@ -1016,20 +1292,24 @@
     return { roster: ros, unavail: merge3(b.unavail, l.unavail, r.unavail, id).filter(function (u) { return ok[u.rid]; }), hol: { added: merge3(b.hol.added, l.hol.added, r.hol.added, holKey), hidden: merge3(b.hol.hidden, l.hol.hidden, r.hol.hidden, self) } };
   }
   function forgetProgram(state) {   // removed, left or signed out: the program's names leave this device
-    applying = true; ['roster', 'unavail', 'hol', 'cloudBase'].forEach(function (k) { store.del(k); }); applying = false;
+    applying = true; ['roster', 'unavail', 'hol', 'cloudBase', 'rules', 'duty', 'pubs', 'planBase'].forEach(function (k) { store.del(k); }); applying = false;
     try { localStorage.removeItem(BK_UNDO); } catch (e) {}   // the undo-import snapshot also holds names
     if (typeof bkPaint === 'function') bkPaint();
     if (state) store.set('cloud', { state: state }); else store.del('cloud');
     syncPeople = null; rebuildIndex();
   }
-  function isDirty() { var b = store.get('cloudBase', null); return isSynced() && !!cst().admin && (!b || !same(dataNow(), b.data)); }
+  function isDirty() { var b = store.get('cloudBase', null); return isSynced() && !!cst().admin && (!b || !same(dataNow(), b.data) || (!cst().planErr && !same(planNow(), store.get('planBase', null) || {}))); }
 
   function syncAdmin(api, code, tries) {
     return api.pull(code, true).then(function (raw) {
       var rem = raw ? cleanAll(raw) : null, rev = raw ? raw.rev : 0, base = store.get('cloudBase', null), loc = dataNow();
       // No base yet = this device has just joined. The program's copy replaces what was here; the very first device fills an empty space.
       var out = !rem ? loc : !base ? rem : mergeAll(base.data, loc, rem);
-      var done = function (r) { var changed = !same(out, loc); dataSet(out); store.set('cloudBase', { rev: r, data: out }); return changed; };
+      if (rem && !base) { applying = true; ['rules', 'duty', 'planBase'].forEach(function (k) { store.del(k); }); applying = false; }   // just joined: its own drafts go too
+      var done = function (r) {
+        var now = dataNow(), fin = same(now, loc) ? out : mergeAll(loc, now, out);   // keep what was typed while this was sending
+        dataSet(fin); store.set('cloudBase', { rev: r, data: out }); return !same(fin, now);
+      };
       if (rem && same(out, rem)) return done(rev);
       return api.push(code, rev + 1, out, publicCopy(out)).then(function () { return done(rev + 1); }, function (e) {
         if (/permission/i.test(String(e && e.code)) && tries > 0) return syncAdmin(api, code, tries - 1);   // someone else saved in between: fetch and merge again
@@ -1040,7 +1320,7 @@
   function syncReader(api, code) {
     return api.pull(code, false).then(function (raw) {
       var d = cleanAll(raw ? { roster: raw.roster, unavail: list0(raw.away).map(function (a) { return { id: a.id, rid: a.rid, from: a.from, to: a.to, kind: 'away' }; }), hol: raw.hol } : {});
-      var changed = !same(d, dataNow()); dataSet(d); store.del('cloudBase'); return changed;
+      var changed = !same(d, dataNow()); dataSet(d); applying = true; ['cloudBase', 'planBase', 'rules', 'duty'].forEach(function (k) { store.del(k); }); applying = false; return changed;
     });
   }
   function cloudSync(opts) {
@@ -1056,7 +1336,8 @@
         if (s.state !== 'member' && !u.owner) { forgetProgram('removed'); return true; }
         var admin = s.admin || u.owner;
         cset({ admin: admin });
-        return admin ? syncAdmin(api, c.code, 2) : syncReader(api, c.code);
+        var more = admin ? syncPlan : syncPubs;
+        return (admin ? syncAdmin(api, c.code, 2) : syncReader(api, c.code)).then(function (a) { return more(api, c.code, 2).then(function (b) { return a || b; }); });
       });
     }).then(function (changed) { if (isSynced()) cset({ last: new Date().toISOString(), err: '' }); return changed; },
       function (e) { if (isSynced()) cset({ err: errText(e) }); return false; })
@@ -1064,7 +1345,7 @@
         cloudBusy = null;
         var k = parts()[0] || 'home';
         // never redraw a page while someone is typing in its form
-        if (k === 'sync' || (changed && ['home', 'month', 'roster', 'holidays'].indexOf(k) > -1 && !/^(INPUT|SELECT|TEXTAREA)$/.test((document.activeElement || {}).tagName || ''))) route({ keepScroll: true });
+        if (k === 'sync' || (changed && ['home', 'month', 'roster', 'holidays'].indexOf(k) > -1 && !/^(INPUT|SELECT|TEXTAREA)$/.test((document.activeElement || {}).tagName || ''))) { if (k === 'month') redrawMonth(); else route({ keepScroll: true }); }
         if (cloudAgain) { cloudAgain = false; setTimeout(function () { cloudSync({ force: true }); }, 50); }
         return changed;
       });
@@ -1072,7 +1353,7 @@
     return cloudBusy;
   }
   function touched(k) {   // called by store.set: an admin's change goes to the cloud a few seconds later
-    if (applying || ['roster', 'unavail', 'hol'].indexOf(k) < 0 || !isSynced()) return;
+    if (applying || ['roster', 'unavail', 'hol', 'rules', 'duty'].indexOf(k) < 0 || !isSynced()) return;
     clearTimeout(pushTimer); pushTimer = setTimeout(function () { cloudSync({ force: true }); }, 2500);
   }
   function cloudAfterRoute() {
@@ -1246,6 +1527,8 @@
     }
   });
   main.addEventListener('click', function (e) {
+    var dc = e.target.closest ? e.target.closest('[data-duty]') : null;
+    if (dc) { openDuty(dc.getAttribute('data-duty')); return; }
     var b = e.target.closest ? e.target.closest('[data-act]') : null;
     if (!b) return;
     var act = b.getAttribute('data-act');

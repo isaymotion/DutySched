@@ -10,15 +10,15 @@ Monthly posts and overnight duties for the psychiatry residents: assign, check t
 
 - **Roster** (`#/roster`): residents grouped by year level. The app ships with no names: the roster is entered or imported on the device. Each resident has a short name for the schedule, year level, the dates they are in the program, and chief-resident dates. The chief resident is left out of the duty pool for those months.
 - **Leave and day-off requests** on each resident's page (`#/resident/<id>`): leave, conference, exam, day-off request or other, for one day or a range.
-- **Month** (`#/month/YYYY-MM`): calendar with weekends, holidays and who is unavailable each day, the month's duty pool and its leave list. On phones the calendar becomes a day-by-day list.
+- **Month** (`#/month/YYYY-MM`): the duty grid (duty rows by days; on phones, a day-by-day list). Tap a duty to assign residents; broken rules give a warning, never a block. Below it: calendar, tally (overnights, weekends, holidays, ACIU), duty pool and leave list. **Publish** makes the month visible to residents.
 - **Holidays** (`#/holidays`): Philippine regular holidays and special non-working days for December 2026 and 2027 (`data/holidays.js`, from Proclamation No. 1006, s. 2025 and No. 1427, s. 2026); Eid'l Fitr and Eid'l Adha are marked "date not yet declared". Hide one or add Bataan / Mariveles local holidays.
-- **Posts and rules** (`#/rules`): the seven posts from `data/hospital.js`, the rules already confirmed (no post-duty day off; the chief resident takes no duties) and what is still waiting for the chief resident's answers.
+- **Posts and rules** (`#/rules`): the duty rows (post, shift, times, headcount on weekdays and on weekends or holidays, year levels) and spacing (free nights between overnights, most overnights a month). They start as unconfirmed defaults until the chief resident saves and confirms them.
 - **Google email per resident**: the account each resident signs in with. Cloud sync shows whether a join request matches one. Seen by admins only.
 - **How to Use** (menu > How to Use): short guides to each part of the app, with a guided tour on the real screens. The words and steps are in `data/howto.js`; `js/tour.js` is the shared engine and is the same file in every app.
 - **Batch Tickler link** in the menu.
 - **Cloud sync** (`#/sync`, 1.7.0): Google sign-in, a join code and approval by an admin. Admins (the chief resident) edit; residents read a copy that never contains emails, notes or reasons for leave. Code: `js/cloud.js` (adapter), the CLOUD SYNC part of `js/app.js`, `data/cloud.js` (settings) and `firestore.rules`. It uses the Firebase project "batch-tickler" under its own space, `duty/{code}`.
 - **`firestore.rules` is one file for four apps** (Batch Tickler, Psych Tickler, DutySched, MMWGH Manual). After any change, copy it to all four repos and paste the whole file in Firebase console > Firestore > Rules > Publish.
-- Coming next: the duty grid (posts × days), the spacing and fair-share checks, the tally, and the printable, calendar (.ics) and Viber outputs.
+- Coming next: auto-draft, and the printable, calendar (.ics) and Viber outputs.
 
 **Shared with the other isaymotion apps:**
 
