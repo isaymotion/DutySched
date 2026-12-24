@@ -23,7 +23,20 @@
       var email = String(u.email || '').toLowerCase();
       return { uid: u.uid, email: email, name: u.displayName || '', owner: !!u.emailVerified && owners.indexOf(email) > -1 };
     }
-    return {
+    // A request that never gets an answer would leave the app waiting for good: give up after a while, so it can say so and be tried again.
+    function limited(api, limits) {
+      Object.keys(limits).forEach(function (k) {
+        var fn = api[k]; if (!fn) return;
+        api[k] = function () {
+          var a = arguments, timer;
+          return Promise.race([Promise.resolve().then(function () { return fn.apply(api, a); }), new Promise(function (ok, no) { timer = setTimeout(function () { no({ code: 'unavailable-timeout' }); }, limits[k] * 1000); })])
+            .then(function (v) { clearTimeout(timer); return v; }, function (e) { clearTimeout(timer); throw e; });
+        };
+      });
+      return api;
+    }
+
+    return limited({
       user: user,
       ready: function () {   // resolves once the saved sign-in (if any) has been restored
         if (!readyP) readyP = F.setPersistence(auth, F.indexedDBLocalPersistence).catch(function () { return F.setPersistence(auth, F.browserLocalPersistence).catch(function () {}); })
@@ -76,6 +89,6 @@
         b.set(d(code, 'shared', 'main'), Object.assign({}, pub, head));
         return b.commit();
       }
-    };
+    }, { space: 25, mine: 25, create: 25, status: 25, request: 25, cancel: 25, requests: 25, members: 25, approve: 25, decline: 25, setAdmin: 25, remove: 25, leave: 25, pull: 45, push: 60 });
   };
 })();
