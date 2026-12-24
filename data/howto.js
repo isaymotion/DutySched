@@ -7,7 +7,7 @@ window.HOWTO = {
   before: function () {
     HowTo.topics.forEach(function (x) { (x.tour || []).forEach(function (s) { if (s.home) { s.home = false; s.at = '#/about'; } }); });
   },
-  quick: ['around', 'month', 'roster', 'holidays', 'display', 'backup'],
+  quick: ['around', 'sync', 'month', 'roster', 'holidays', 'display', 'backup'],
   topics: [
     {
       id: 'month', title: 'See the month', summary: 'Who is available, and which days are holidays',
@@ -23,10 +23,11 @@ window.HOWTO = {
     {
       id: 'roster', title: 'Keep the roster and leaves right', summary: 'Year levels, chief resident and days off',
       body: [
+        'This part is for people who can edit.',
         { h: 'Update a resident' }, { steps: ['Tap **Roster**, then the resident’s name.', 'Check the year level and the dates they are in the program.', 'Tap **Save**.'] },
         'Set the **Chief resident from** and **until** dates for the chief resident, who is left out of the duty pool for those months.',
         { h: 'Enter a leave or day-off request' }, { steps: ['On the resident’s page, scroll to **Leave and day-off requests**.', 'Choose the dates and the type, then tap **Add**.'] },
-        { note: 'Keep the note short. Do not write a colleague’s health or private reasons there, because notes also show on the month page and are saved in backups.' }
+        { note: 'Keep the note short. Do not write a colleague’s health or private reasons there, because everyone who can edit sees the notes, and they are saved in backups.' }
       ],
       tour: [
         { quick: true, at: '#/about', target: ['.tabbar a[href="#/roster"]', '#sidenav a[href="#/roster"]'], title: 'Update people here', text: 'In Roster, open a name to change the year level or to enter a leave or day-off request.' }
@@ -43,11 +44,26 @@ window.HOWTO = {
       ]
     },
     {
-      id: 'share', title: 'Who can see your changes', summary: 'Only this device, for now',
+      id: 'sync', title: 'Join your program', summary: 'Sign in, enter the code, wait for approval',
       body: [
-        'What you enter stays in this browser, on this device. Other residents who open DutySched do not see your changes, and nothing is published.',
-        'To move your work to another device, use **Export backup** and **Import backup** at the bottom of any page.',
-        { note: 'The backup file has your colleagues’ names, emails and leaves. Send it only to the person who needs it, and delete old copies.' }
+        { steps: ['Open **Cloud sync** in the menu.', 'Tap **Sign in with Google** and use your own account.', 'Type the join code from the chief resident and tap **Ask to join**.', 'Once you are approved, the roster, days away and holidays appear here.'] },
+        'Residents can read the schedule. The chief resident can also edit it, approve requests and remove members, all from the same page.',
+        'You can keep working with no signal. Changes are sent when you are back online.',
+        { note: 'Residents see the dates someone is away, but not the reason. Emails, notes and reasons are only for people who can edit. Never enter patient information.' }
+      ],
+      tour: [
+        { quick: true, at: '#/about', panel: 'menu', target: '#sidenav a[href="#/sync"]', title: 'Join your program', text: 'Open Cloud sync to sign in and enter the join code. The shared roster comes in once you are approved.' }
+      ]
+    },
+    {
+      id: 'backup', shared: true, title: 'Keep a backup', summary: 'A copy of what is on this device',
+      body: [
+        { steps: ['Scroll to the bottom of any page.', 'Tap **Export backup** and keep the file somewhere private.', 'To use it, tap **Import backup** and choose that file.'] },
+        'Until you join your program in **Cloud sync**, what you enter is only on this device, so a backup is the only copy.',
+        { note: 'The file can have your colleagues’ names, emails and leaves. Do not post it in a group chat, and delete old copies. If you can edit the program’s roster, importing a file changes it for everyone.' }
+      ],
+      tour: [
+        { quick: true, at: '#/about', target: '#bk-export', title: 'Keep a backup', text: 'Saves a copy of what is on this device. It has colleagues’ details, so keep the file private.' }
       ]
     },
     {

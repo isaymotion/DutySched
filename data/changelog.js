@@ -4,6 +4,16 @@
    then bump APP_META.version, VERSION in sw.js, and "Latest version" in the footer / README. */
 window.APP_CHANGELOG = [
   {
+    version: '1.7.0',
+    date: '2026-12-24',
+    title: 'Cloud sync: one private roster for the program',
+    items: [
+      { type: 'feature', text: 'Cloud sync: sign in with Google, enter the join code, and once you are approved the program’s roster, days away and holidays appear on your device.', href: '#/sync' },
+      { type: 'feature', text: 'The chief resident edits; residents read. Emails, notes and the reason for a leave are seen only by people who can edit.' },
+      { type: 'feature', text: 'You can still work with no signal. Changes sync when you are back online, and changes made on two devices are combined.' }
+    ]
+  },
+  {
     version: '1.6.1',
     date: '2026-12-24',
     title: 'Resident names removed from the public app',

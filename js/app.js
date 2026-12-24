@@ -13,6 +13,7 @@
     },
     set: function (k, v) {
       try { localStorage.setItem(PREFIX + k, JSON.stringify(v)); } catch (e) { /* storage unavailable */ }
+      if (typeof touched === 'function') touched(k);   // cloud sync, below
     },
     del: function (k) { try { localStorage.removeItem(PREFIX + k); } catch (e) {} }
   };
@@ -98,6 +99,7 @@
     calendar: '<rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M8 3v4M16 3v4M3.5 10h17"/>',
     external: '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
     flag: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
+    cloud: '<path d="M7 18.5a4.5 4.5 0 0 1-.7-8.95A6 6 0 0 1 17.8 9a4.75 4.75 0 0 1-.3 9.5z"/>',
     plus: '<path d="M12 5v14M5 12h14"/>'
   };
   function icon(name, cls) {
@@ -113,6 +115,7 @@
     { label: 'Roster', tkey: 'nav.roster', href: '#/roster', icon: 'users', group: 'Screens', blurb: 'nav.rosterBlurb', match: ['resident'] },
     { label: 'Holidays', tkey: 'nav.holidays', href: '#/holidays', icon: 'flag', group: 'Screens', blurb: 'nav.holidaysBlurb' },
     { label: 'Posts and rules', tkey: 'nav.rules', href: '#/rules', icon: 'list', group: 'Screens', blurb: 'nav.rulesBlurb' },
+    { label: 'Cloud sync', tkey: 'nav.sync', href: '#/sync', icon: 'cloud', group: 'Screens', blurb: 'nav.syncBlurb' },
     { label: 'How to Use', href: '#/how-to-use', icon: 'help', group: 'App', tile: false },
     { label: 'What’s new', tkey: 'nav.whatsNew', href: '#/whats-new', icon: 'news', group: 'App', tile: false, badge: 'news' },
     { label: 'About', tkey: 'nav.about', href: '#/about', icon: 'info', group: 'App', tile: false },
@@ -798,7 +801,7 @@
     var ym = defaultMonth(), pool = poolFor(ym), chief = roster().filter(function (r) { return monthStatus(r, ym) === 'chief'; })[0];
     var off = unavailInMonth(ym).length, hols = holidays().filter(function (h) { return h.date.slice(0, 7) === ym; });
     var tiles = NAV.filter(function (n) { return n.tile !== false && n.href !== '#/'; });
-    return '<div class="wrap home2">' + homeTop(META.tagline || APP_NAME, t('home.h')) +
+    return '<div class="wrap home2">' + homeTop(META.tagline || APP_NAME, t('home.h')) + syncStrip() +
         homeCard('#/month/' + ym, t('home.open'), monthLabel(ym), tf('home.pool', { n: pool.length })) +
         '<div class="card checklist"><h2 class="checklist__h">' + esc(tf('home.ready', { month: monthLabel(ym) })) + '</h2>' +
           '<a class="check is-done" href="#/roster"><span class="check__mark" aria-hidden="true">✓</span><span><strong>' + esc(tf('home.pool', { n: pool.length })) + '</strong><span class="muted">' + esc(chief ? tf('home.chief', { name: displayName(chief) }) : t('home.noChief')) + '</span></span></a>' +
@@ -815,22 +818,28 @@
     var ym = defaultMonth(), r = roster().slice().sort(byYearThenName), years = {};
     r.forEach(function (x) { (years[x.year] = years[x.year] || []).push(x); });
     var order = Object.keys(years).map(Number).sort(function (a, b) { return b - a; });
-    return '<div class="wrap page"><header class="page__head"><h1>' + esc(t('nav.roster')) + '</h1><p>' + esc(tf('roster.intro', { month: monthLabel(ym), n: poolFor(ym).length })) + '</p></header>' +
-      '<div class="callout"><p class="callout__title">' + esc(t('roster.checkTitle')) + '</p>' + esc(t('roster.checkText')) + '</div>' +
-      '<p><a class="btn btn--solid" href="#/resident/new">' + icon('plus', 'btn__ico') + esc(t('roster.add')) + '</a></p>' +
+    return '<div class="wrap page"><header class="page__head"><h1>' + esc(t('nav.roster')) + '</h1><p>' + esc(tf(canEdit() ? 'roster.intro' : 'roster.introRead', { month: monthLabel(ym), n: poolFor(ym).length })) + '</p></header>' +
+      (canEdit() ? '<div class="callout"><p class="callout__title">' + esc(t('roster.checkTitle')) + '</p>' + esc(t('roster.checkText')) + '</div>' +
+      '<p><a class="btn btn--solid" href="#/resident/new">' + icon('plus', 'btn__ico') + esc(t('roster.add')) + '</a></p>' : '') +
       (order.length ? '' : '<div class="empty"><h2>' + esc(t('roster.emptyTitle')) + '</h2><p>' + esc(t('roster.emptyText')) + '</p></div>') +
       order.map(function (y) {
         return '<h2>' + esc(yearName(y)) + ' <span class="muted count">' + years[y].length + '</span></h2><div class="list">' + years[y].map(function (x) {
           var n = unavail().filter(function (u) { return u.rid === x.id && (u.to || u.from) >= today(); }).length;
           return '<a class="item" href="#/resident/' + encodeURIComponent(x.id) + '"><span class="item__main"><strong>' + esc(x.name) + '</strong>' +
-            '<span class="muted">' + esc([x.short, x.email ? '' : t('roster.noEmail'), n ? tf(n === 1 ? 'roster.off1' : 'roster.offN', { n: n }) : ''].filter(Boolean).join(' · ')) + '</span></span>' + statusPill(x, ym) + '</a>';
+            '<span class="muted">' + esc([x.short, x.email || !canEdit() ? '' : t('roster.noEmail'), n ? tf(n === 1 ? 'roster.off1' : 'roster.offN', { n: n }) : ''].filter(Boolean).join(' · ')) + '</span></span>' + statusPill(x, ym) + '</a>';
         }).join('') + '</div>';
       }).join('') + '</div>';
   };
+  function residentRead(r) {   // what a resident sees: dates away without the reason
+    var mine = unavail().filter(function (u) { return u.rid === r.id && (u.to || u.from) >= today(); }).sort(function (a, b) { return a.from < b.from ? -1 : 1; });
+    return '<div class="wrap page"><p class="crumb"><a href="#/roster">' + esc(t('nav.roster')) + '</a> / ' + esc(r.name) + '</p><header class="page__head"><h1>' + esc(r.name) + '</h1><p>' + esc(yearName(r.year)) + '</p></header>' +
+      '<h2>' + esc(t('off.awayTitle')) + '</h2>' + (mine.length ? '<div class="list">' + mine.map(function (u) { return '<div class="item"><span class="item__main"><strong>' + esc(shortDate(u.from) + (u.to && u.to !== u.from ? ' – ' + shortDate(u.to) : '')) + '</strong></span></div>'; }).join('') + '</div>' : '<p class="muted">' + esc(t('off.awayNone')) + '</p>') + '</div>';
+  }
   TITLES.resident = 'Resident';
   VIEWS.resident = function (id) {
     var isNew = id === 'new', r = isNew ? { id: '', name: '', short: '', email: '', year: 1, activeFrom: '', activeUntil: '', chiefFrom: '', chiefUntil: '', note: '' } : resident(id);
-    if (!r) return missingView();
+    if (!r || (isNew && !canEdit())) return missingView();
+    if (!canEdit()) return residentRead(r);
     var levels = (HOSP.yearLevels || [1, 2, 3]);
     if (levels.indexOf(+r.year) < 0) levels = levels.concat([+r.year]);
     var mine = isNew ? [] : unavail().filter(function (u) { return u.rid === r.id; }).sort(function (a, b) { return a.from < b.from ? -1 : 1; });
@@ -915,14 +924,14 @@
       (years.length > 1 ? '<div class="filters" role="group" aria-label="' + esc(t('hol.year')) + '">' + years.map(function (y) { return '<a class="filter" href="#/holidays/' + y + '" aria-pressed="' + (y === year) + '">' + y + '</a>'; }).join('') + '</div>' : '') +
       '<div class="list">' + list.map(function (h) {
         return '<div class="item' + (h.hidden ? ' is-past' : '') + '"><span class="item__date">' + esc(shortDate(h.date)) + '</span><span class="item__main"><strong>' + esc(h.name) + '</strong><span class="muted">' + esc(t('hol.kind.' + h.kind) + (h.tentative ? ' · ' + t('hol.tentative') : '') + (h.added ? ' · ' + t('hol.added') : '') + (h.hidden ? ' · ' + t('hol.hiddenTag') : '')) + '</span></span>' +
-          (h.added ? '<button class="link-btn" type="button" data-act="del-hol" data-key="' + esc(holKey(h)) + '">' + esc(t('off.delete')) + '</button>'
+          (!canEdit() ? '' : h.added ? '<button class="link-btn" type="button" data-act="del-hol" data-key="' + esc(holKey(h)) + '">' + esc(t('off.delete')) + '</button>'
                    : '<button class="link-btn" type="button" data-act="toggle-hol" data-key="' + esc(holKey(h)) + '">' + esc(h.hidden ? t('hol.restore') : t('hol.hide')) + '</button>') + '</div>';
       }).join('') + '</div>' +
-      '<h2>' + esc(t('hol.addTitle')) + '</h2><form class="form card" data-form="hol"><div class="field__row">' +
+      (!canEdit() ? '</div>' : '<h2>' + esc(t('hol.addTitle')) + '</h2><form class="form card" data-form="hol"><div class="field__row">' +
         '<label class="field field--sm"><span class="field__l">' + esc(t('hol.date')) + '</span><input name="date" type="date" required></label>' +
         '<label class="field field--sm"><span class="field__l">' + esc(t('hol.kind')) + '</span><select name="kind">' + ['local', 'special', 'regular'].map(function (k) { return '<option value="' + k + '">' + esc(t('hol.kind.' + k)) + '</option>'; }).join('') + '</select></label></div>' +
         '<label class="field"><span class="field__l">' + esc(t('hol.name')) + '</span><input name="name" type="text" required autocomplete="off"></label>' +
-        '<div class="form__acts"><button class="btn btn--solid" type="submit">' + esc(t('hol.add')) + '</button><p class="form__status" role="status" id="hol-status"></p></div></form></div>';
+        '<div class="form__acts"><button class="btn btn--solid" type="submit">' + esc(t('hol.add')) + '</button><p class="form__status" role="status" id="hol-status"></p></div></form></div>');
   };
 
   /* ----- Posts and rules (placeholder until the rules are confirmed) ----- */
@@ -937,6 +946,266 @@
       '<h2>' + esc(t('rules.fixed')) + '</h2><ul class="prose"><li>' + rich(t('rules.f1')) + '</li><li>' + rich(t('rules.f2')) + '</li></ul></div>';
   };
 
+  /* ===================== CLOUD SYNC (Firebase, 1.7.0) =====================
+     One copy of the roster, leaves and holidays for the whole program: js/cloud.js + firestore.rules.
+     Admins (the owner, and members the owner makes admin) edit; everyone else reads a copy without emails, notes or reasons.
+     The SDK loads only for members or on #/sync. No realtime listeners: sync on open, on return to the app (at most every
+     5 minutes), on Sync now, and a few seconds after an admin's change.
+     Store: cloud {code, name, state: 'pending' | 'member' | 'removed', admin, last, err}; cloudBase {rev, data} = what the cloud
+     held at the last sync, so changes made on two devices are merged one resident, leave or holiday at a time. */
+  var CCFG = window.CLOUD_CONFIG || {}, SYNC_EVERY = 5 * 60 * 1000, CLOUD_KEYS = ['cloud', 'cloudBase'];
+  var cloudApi = null, cloudLoading = null, cloudLoadErr = '', cloudBusy = null, cloudAgain = false, pushTimer = null, syncPeople = null, syncFlash = '', syncStarted = false, applying = false;
+  function cst() { var c = store.get('cloud', null); return c && typeof c === 'object' ? c : {}; }
+  function cset(o) { var c = cst(); Object.keys(o).forEach(function (k) { c[k] = o[k]; }); store.set('cloud', c); return c; }
+  function isSynced() { var c = cst(); return c.state === 'member' && !!c.code; }
+  function canEdit() { var c = cst(); return !isSynced() || !!c.admin; }
+  function normCode(v) { return String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12); }
+  function fmtCode(c) { return c && c.length === 8 ? c.slice(0, 4) + '-' + c.slice(4) : (c || ''); }
+  function newCode() { var A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', r = new Uint32Array(8), s = ''; window.crypto.getRandomValues(r); for (var i = 0; i < 8; i++) s += A[r[i] % A.length]; return s; }
+  function loadScript(src) { return new Promise(function (res, rej) { var sc = document.createElement('script'); sc.src = src; sc.onload = res; sc.onerror = function () { sc.remove(); rej({ code: 'network-load' }); }; document.head.appendChild(sc); }); }
+  function cloud() {   // promise of the adapter, with the saved sign-in restored
+    if (cloudApi) return Promise.resolve(cloudApi);
+    if (!cloudLoading) cloudLoading = (window.DS_CLOUD ? Promise.resolve() : loadScript('js/vendor/firebase.js').then(function () { return loadScript('js/cloud.js'); }))
+      .then(function () { var api = window.DS_CLOUD(CCFG); return api.ready().then(function () { cloudApi = api; cloudLoadErr = ''; return api; }); })
+      .catch(function (e) { cloudLoading = null; cloudLoadErr = errText(e); throw e; });
+    return cloudLoading;
+  }
+  function errText(e) {
+    var c = String((e && (e.code || e.message)) || '');
+    if (/permission/i.test(c)) return t('sync.errPerm');
+    if (/signed-out/.test(c)) return t('sync.errOut');
+    if (/popup-closed|cancelled-popup|user-cancelled/i.test(c)) return t('sync.errClosed');
+    if (/network|unavailable|offline|fetch|load/i.test(c)) return t('sync.errNet');
+    return tf('sync.errOther', { code: c.slice(0, 80) });
+  }
+
+  /* Records are rebuilt field by field in a fixed order: it cleans what comes in, and makes two copies comparable as text. */
+  function str(v, n) { return typeof v === 'string' ? v.slice(0, n || 300) : ''; }
+  function iso0(v) { return validIso(v) ? v : ''; }
+  function cleanR(r) { return { id: str(r.id, 60), name: str(r.name, 120), short: str(r.short, 60), email: str(r.email, 120), year: parseInt(r.year, 10) || 1, activeFrom: iso0(r.activeFrom), activeUntil: iso0(r.activeUntil), chiefFrom: iso0(r.chiefFrom), chiefUntil: iso0(r.chiefUntil), note: str(r.note, 500) }; }
+  function cleanU(u) { return { id: str(u.id, 60), rid: str(u.rid, 60), from: iso0(u.from), to: iso0(u.to) || iso0(u.from), kind: KINDS.concat('away').indexOf(u.kind) > -1 ? u.kind : 'other', note: str(u.note, 300) }; }
+  function cleanH(h) { return { date: iso0(h.date), name: str(h.name, 120), kind: ['local', 'special', 'regular'].indexOf(h.kind) > -1 ? h.kind : 'local' }; }
+  function list0(v) { return Array.isArray(v) ? v.filter(function (x) { return x && typeof x === 'object'; }) : []; }
+  function cleanAll(d) {
+    var h = d.hol && typeof d.hol === 'object' ? d.hol : {};
+    return { roster: list0(d.roster).map(cleanR).filter(function (r) { return r.id && r.name; }), unavail: list0(d.unavail).map(cleanU).filter(function (u) { return u.id && u.from; }),
+      hol: { added: list0(h.added).map(cleanH).filter(function (x) { return x.date && x.name; }), hidden: (Array.isArray(h.hidden) ? h.hidden : []).filter(function (x) { return typeof x === 'string'; }) } };
+  }
+  function dataNow() { return cleanAll({ roster: roster(), unavail: unavail(), hol: holState() }); }
+  function dataSet(d) { applying = true; store.set('roster', d.roster); store.set('unavail', d.unavail); store.set('hol', d.hol); applying = false; rebuildIndex(); }
+  function same(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
+  /* What residents may read. Emails, notes and the reason for a leave are left out here, on the admin's device, so they never reach the residents' copy. */
+  function publicCopy(d) {
+    return { roster: d.roster.map(function (r) { var x = cleanR(r); delete x.email; delete x.note; return x; }), away: d.unavail.map(function (u) { return { id: u.id, rid: u.rid, from: u.from, to: u.to }; }), hol: d.hol };
+  }
+  /* Three-way merge of one list. A record changed on one side only takes that side. Changed on both: this device's edit wins,
+     except that a record deleted on one side and edited on the other is kept. */
+  function merge3(base, loc, rem, keyOf) {
+    function map(a) { var m = {}; a.forEach(function (x) { m[keyOf(x)] = x; }); return m; }
+    var B = map(base), L = map(loc), R = map(rem), out = [], seen = {};
+    rem.concat(loc).forEach(function (x) {
+      var k = keyOf(x); if (seen[k]) return; seen[k] = true;
+      var pick = same(L[k], B[k]) ? R[k] : same(R[k], B[k]) ? L[k] : (L[k] || R[k]);
+      if (pick) out.push(pick);
+    });
+    return out;
+  }
+  function mergeAll(b, l, r) {
+    var id = function (x) { return x.id; }, self = function (x) { return x; };
+    var ros = merge3(b.roster, l.roster, r.roster, id), ok = {}; ros.forEach(function (x) { ok[x.id] = true; });
+    return { roster: ros, unavail: merge3(b.unavail, l.unavail, r.unavail, id).filter(function (u) { return ok[u.rid]; }), hol: { added: merge3(b.hol.added, l.hol.added, r.hol.added, holKey), hidden: merge3(b.hol.hidden, l.hol.hidden, r.hol.hidden, self) } };
+  }
+  function forgetProgram(state) {   // removed, left or signed out: the program's names leave this device
+    applying = true; ['roster', 'unavail', 'hol', 'cloudBase'].forEach(function (k) { store.del(k); }); applying = false;
+    if (state) store.set('cloud', { state: state }); else store.del('cloud');
+    syncPeople = null; rebuildIndex();
+  }
+  function isDirty() { var b = store.get('cloudBase', null); return isSynced() && !!cst().admin && (!b || !same(dataNow(), b.data)); }
+
+  function syncAdmin(api, code, tries) {
+    return api.pull(code, true).then(function (raw) {
+      var rem = raw ? cleanAll(raw) : null, rev = raw ? raw.rev : 0, base = store.get('cloudBase', null), loc = dataNow();
+      // No base yet = this device has just joined. The program's copy replaces what was here; the very first device fills an empty space.
+      var out = !rem ? loc : !base ? rem : mergeAll(base.data, loc, rem);
+      var done = function (r) { var changed = !same(out, loc); dataSet(out); store.set('cloudBase', { rev: r, data: out }); return changed; };
+      if (rem && same(out, rem)) return done(rev);
+      return api.push(code, rev + 1, out, publicCopy(out)).then(function () { return done(rev + 1); }, function (e) {
+        if (/permission/i.test(String(e && e.code)) && tries > 0) return syncAdmin(api, code, tries - 1);   // someone else saved in between: fetch and merge again
+        throw e;
+      });
+    });
+  }
+  function syncReader(api, code) {
+    return api.pull(code, false).then(function (raw) {
+      var d = cleanAll(raw ? { roster: raw.roster, unavail: list0(raw.away).map(function (a) { return { id: a.id, rid: a.rid, from: a.from, to: a.to, kind: 'away' }; }), hol: raw.hol } : {});
+      var changed = !same(d, dataNow()); dataSet(d); store.del('cloudBase'); return changed;
+    });
+  }
+  function cloudSync(opts) {
+    opts = opts || {};
+    var c = cst();
+    if (!isSynced()) return Promise.resolve(false);
+    if (cloudBusy) { if (opts.force) cloudAgain = true; return cloudBusy; }
+    if (!opts.force && c.last && Date.now() - Date.parse(c.last) < SYNC_EVERY && !isDirty()) return Promise.resolve(false);
+    cloudBusy = cloud().then(function (api) {
+      if (!api.user()) throw { code: 'signed-out' };
+      return api.status(c.code).then(function (s) {
+        var u = api.user();
+        if (s.state !== 'member' && !u.owner) { forgetProgram('removed'); return true; }
+        var admin = s.admin || u.owner;
+        cset({ admin: admin });
+        return admin ? syncAdmin(api, c.code, 2) : syncReader(api, c.code);
+      });
+    }).then(function (changed) { if (isSynced()) cset({ last: new Date().toISOString(), err: '' }); return changed; },
+      function (e) { if (isSynced()) cset({ err: errText(e) }); return false; })
+      .then(function (changed) {
+        cloudBusy = null;
+        var k = parts()[0] || 'home';
+        // never redraw a page while someone is typing in its form
+        if (k === 'sync' || (changed && ['home', 'month', 'roster', 'holidays'].indexOf(k) > -1 && !/^(INPUT|SELECT|TEXTAREA)$/.test((document.activeElement || {}).tagName || ''))) route({ keepScroll: true });
+        if (cloudAgain) { cloudAgain = false; setTimeout(function () { cloudSync({ force: true }); }, 50); }
+        return changed;
+      });
+    if (parts()[0] === 'sync') paintLast();
+    return cloudBusy;
+  }
+  function touched(k) {   // called by store.set: an admin's change goes to the cloud a few seconds later
+    if (applying || ['roster', 'unavail', 'hol'].indexOf(k) < 0 || !isSynced()) return;
+    clearTimeout(pushTimer); pushTimer = setTimeout(function () { cloudSync({ force: true }); }, 2500);
+  }
+  function cloudAfterRoute() {
+    if (syncStarted) return; syncStarted = true;
+    var c = cst();
+    if (isSynced()) { setTimeout(function () { cloudSync(); }, 500); return; }
+    if (c.state === 'pending' && c.code) cloud().then(function (api) { if (api.user()) return checkPending(api); }).catch(function () {});
+  }
+  function checkPending(api) {
+    var c = cst();
+    return api.status(c.code).then(function (s) {
+      if (s.state === 'pending') return 'pending';
+      if (s.state === 'member') { cset({ state: 'member', admin: s.admin }); store.del('cloudBase'); syncFlash = t('sync.approvedYou'); return cloudSync({ force: true }).then(function () { route({ keepScroll: true }); return 'member'; }); }
+      store.set('cloud', { state: 'removed' }); if (parts()[0] === 'sync') route({ keepScroll: true }); return 'none';
+    });
+  }
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') cloudSync(); });
+
+  /* ---- #/sync screen ---- */
+  function fmtWhen(iso) { var d = new Date(iso); return isNaN(d.getTime()) ? '' : d.toLocaleDateString(locale(), { month: 'short', day: 'numeric' }) + ', ' + d.toLocaleTimeString(locale(), { hour: 'numeric', minute: '2-digit' }); }
+  function lastText() { var c = cst(); return cloudBusy ? t('sync.busy') : c.last ? tf('sync.last', { when: fmtWhen(c.last) }) : t('sync.never'); }
+  function paintLast() { var el = document.getElementById('sy-last'); if (el) el.textContent = lastText(); }
+  function sbtn(id, key, solid, attr) { return '<button type="button" class="btn' + (solid ? ' btn--solid' : '') + '" ' + (id ? 'id="' + id + '" ' : '') + (attr || '') + '>' + esc(t(key)) + '</button>'; }
+  function syncNote() { return '<div class="callout"><p class="callout__title">' + esc(t('sync.privH')) + '</p><ul class="prose">' + [1, 2, 3].map(function (i) { return '<li>' + esc(t('sync.priv' + i)) + '</li>'; }).join('') + '</ul></div>'; }
+  VIEWS.sync = function () {
+    var c = cst(), u = cloudApi ? cloudApi.user() : null, st = '<p class="form__status" id="sy-status" role="status" aria-live="polite"></p>';
+    var top = '<div class="wrap page"><header class="page__head"><h1>' + esc(t('nav.sync')) + '</h1><p>' + esc(t('sync.intro')) + '</p></header>', end = syncNote() + '</div>';
+    function box(h, p, more) { return '<section class="card sync__box"><h2>' + esc(h) + '</h2><p>' + esc(p) + '</p>' + (more || '') + '</section>'; }
+    if (!cloudApi) return top + '<section class="card sync__box">' + (cloudLoadErr ? '<p>' + esc(cloudLoadErr) + '</p>' + sbtn('sy-retry', 'sync.retry', true) : '<p class="muted">' + esc(t('sync.loading')) + '</p>') + '</section></div>';
+    var flash = syncFlash ? '<p class="form__status" role="status">' + esc(syncFlash) + '</p>' : ''; syncFlash = '';
+    if (!u) return top + (c.state === 'member' ? '<div class="callout callout--wait">' + esc(t('sync.errOut')) + '</div>' : '') + box(t('sync.signH'), t('sync.signText'), '<p>' + sbtn('sy-in', 'sync.signIn', true) + '</p>' + st) + end;
+    var who = '<p class="sync__who">' + esc(tf('sync.as', { email: u.email })) + ' <button type="button" class="link-btn" id="sy-out">' + esc(t('sync.signOut')) + '</button></p>';
+    if (c.state === 'pending') return top + who + flash + box(t('sync.pendH'), tf('sync.pendText', { name: c.name || fmtCode(c.code) }), '<div class="form__acts">' + sbtn('sy-check', 'sync.check', true) + sbtn('sy-cancel', 'sync.cancel') + '</div>' + st) + end;
+    if (!isSynced()) return top + who + flash + (c.state === 'removed' ? '<div class="callout callout--wait">' + esc(t('sync.removed')) + '</div>' : '') +
+      '<form class="card sync__box" id="sy-join"><h2>' + esc(t('sync.joinH')) + '</h2><p>' + esc(t('sync.joinText')) + '</p>' + (roster().length ? '<p class="field__h">' + esc(t('sync.joinWarn')) + '</p>' : '') +
+        '<label class="field"><span class="field__l">' + esc(t('sync.code')) + '</span><input name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="14" placeholder="ABCD-2345"></label>' +
+        '<div class="form__acts"><button class="btn btn--solid" type="submit">' + esc(t('sync.join')) + '</button></div>' + st + '</form>' +
+      (u.owner ? '<form class="card sync__box" id="sy-create"><h2>' + esc(t('sync.newH')) + '</h2><p>' + esc(tf('sync.newText', { n: roster().length })) + '</p><label class="field"><span class="field__l">' + esc(t('sync.newName')) + '</span><input name="pname" maxlength="60" value="' + esc((HOSP.shortName || 'MMWGH') + ' Psychiatry') + '"></label><div class="form__acts"><button class="btn" type="submit">' + esc(t('sync.create')) + '</button></div><div id="sy-mine"></div></form>' : '') + end;
+    return top + who + flash +
+      box(c.name || t('sync.program'), t(c.admin ? 'sync.adminText' : 'sync.memberText'),
+        (c.admin ? '<p>' + esc(t('sync.invite')) + ' <strong class="sync__code">' + esc(fmtCode(c.code)) + '</strong> <button type="button" class="link-btn" id="sy-copy">' + esc(t('sync.copy')) + '</button></p>' : '') +
+        '<div class="form__acts">' + sbtn('sy-now', 'sync.now', true) + '<span class="muted" id="sy-last">' + esc(lastText()) + '</span></div>' + (c.err ? '<p class="form__status is-error">' + esc(c.err) + '</p>' : '') + st) +
+      (c.admin ? '<section class="card sync__box" id="sy-people">' + peopleHTML(u) + '</section>' : '') +
+      box(t('sync.leaveH'), t('sync.leaveText'), '<p>' + sbtn('sy-leave', 'sync.leave') + '</p>') + end;
+  };
+  TITLES.sync = 'Cloud sync';
+  function isOwnerEmail(e) { return (CCFG.owners || []).map(function (x) { return x.toLowerCase(); }).indexOf(String(e || '').toLowerCase()) > -1; }
+  function rosterMatch(email) { var r = roster().filter(function (x) { return x.email && x.email === String(email || '').toLowerCase(); })[0]; return r ? tf('sync.match', { name: r.name }) : t('sync.noMatch'); }
+  function peopleHTML(u) {
+    if (!syncPeople) return '<p class="muted">' + esc(t('sync.loading')) + '</p>';
+    if (syncPeople.err) return '<p>' + esc(syncPeople.err) + '</p><p>' + sbtn('sy-reload', 'sync.retry') + '</p>';
+    function row(p, acts) { return '<li class="item"><span class="item__main"><strong>' + esc(p.name || p.email) + '</strong><span class="muted">' + esc(p.email) + '</span><span class="muted">' + esc(rosterMatch(p.email)) + '</span><span class="form__acts">' + acts + '</span></span></li>'; }
+    function b(act, key, p, solid) { return sbtn('', key, solid, 'data-pp="' + act + '" data-uid="' + esc(p.uid) + '"'); }
+    return '<h2>' + esc(tf('sync.reqH', { n: syncPeople.requests.length })) + '</h2>' + (syncPeople.requests.length ? '<p>' + esc(t('sync.reqText')) + '</p><ul class="list sync__list">' + syncPeople.requests.map(function (p) { return row(p, b('approve', 'sync.approve', p, true) + b('decline', 'sync.decline', p)); }).join('') + '</ul>' : '<p class="muted">' + esc(t('sync.reqNone')) + '</p>') +
+      '<h2>' + esc(tf('sync.memH', { n: syncPeople.members.length })) + '</h2><ul class="list sync__list">' + syncPeople.members.map(function (p) {
+        var own = isOwnerEmail(p.email), acts = pill(t(own ? 'sync.owner' : p.admin ? 'sync.admin' : 'sync.reader'), p.admin || own ? 'chief' : 'muted');
+        if (u.owner && !own) acts += b(p.admin ? 'unadmin' : 'admin', p.admin ? 'sync.unadmin' : 'sync.mkadmin', p);
+        if (p.uid !== u.uid && !own && (u.owner || !p.admin)) acts += b('remove', 'sync.remove', p);
+        return row(p, acts);
+      }).join('') + '</ul><p><button type="button" class="link-btn" id="sy-reload">' + esc(t('sync.reload')) + '</button></p>';
+  }
+  function loadPeople(api) {
+    var code = cst().code;
+    return Promise.all([api.requests(code), api.members(code)]).then(function (r) {
+      syncPeople = { requests: r[0].sort(function (a, b) { return a.created - b.created; }), members: r[1].sort(function (a, b) { return (b.admin ? 1 : 0) - (a.admin ? 1 : 0) || String(a.name).localeCompare(String(b.name)); }) };
+    }, function (e) { syncPeople = { err: errText(e), requests: [], members: [] }; }).then(function () { if (parts()[0] === 'sync') route({ keepScroll: true }); });
+  }
+  AFTER.sync = function () {
+    function on(id, fn) { var el = document.getElementById(id); if (el) el.addEventListener('click', function () { fn(el); }); }
+    function msg(m, err) { say('sy-status', m, err); }
+    function again() { if (parts()[0] === 'sync') route({ keepScroll: true }); }
+    function fail(b) { return function (e) { if (b) b.disabled = false; msg(e && e.code === 'no-space' ? t('sync.noSpace') : errText(e), true); }; }
+    if (!cloudApi) { if (!cloudLoadErr) cloud().then(again, again); on('sy-retry', function () { cloudLoadErr = ''; again(); }); return; }
+    var api = cloudApi, u = api.user(), c = cst();
+    on('sy-in', function (b) { b.disabled = true; msg(t('sync.signing')); api.signIn().then(function () { if (isSynced()) cloudSync({ force: true }); else if (cst().state === 'pending') checkPending(api).catch(function () {}); again(); }).catch(fail(b)); });
+    on('sy-out', function (b) {
+      if (!window.confirm(t(isSynced() ? 'sync.confirmOut' : 'sync.confirmOut0'))) return;
+      b.disabled = true;
+      (isSynced() ? cloudSync({ force: true }) : Promise.resolve()).then(function () {
+        if (isDirty() && !window.confirm(t('sync.confirmLose'))) { b.disabled = false; return; }
+        var had = isSynced();
+        return api.signOut().then(function () { if (had) forgetProgram(''); else store.del('cloud'); again(); });
+      }).catch(fail(b));
+    });
+    function join(code, b) {
+      b.disabled = true; msg(t('sync.checking'));
+      api.space(code).then(function (sp) {
+        if (!sp) throw { code: 'no-space' };
+        return api.status(code).then(function (s) {
+          if (s.state === 'none' && u.owner) s = { state: 'member', admin: true };
+          return s.state === 'none' ? api.request(code).then(function () { return { state: 'pending' }; }) : s;
+        }).then(function (s) {
+          store.set('cloud', { code: code, name: sp.name, state: s.state, admin: !!s.admin }); store.del('cloudBase');
+          if (s.state === 'member') cloudSync({ force: true }); again();
+        });
+      }).catch(fail(b));
+    }
+    var jf = document.getElementById('sy-join'), cf = document.getElementById('sy-create');
+    if (jf) jf.addEventListener('submit', function (e) { e.preventDefault(); var code = normCode(jf.code.value); if (code.length < 8) { msg(t('sync.badCode'), true); return; } join(code, jf.querySelector('button')); });
+    if (cf) {
+      cf.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var code = newCode(), name = cf.pname.value.trim().slice(0, 60) || 'Psychiatry', b = cf.querySelector('button'); b.disabled = true;
+        api.create(code, name).then(function () { store.set('cloud', { code: code, name: name, state: 'member', admin: true }); store.del('cloudBase'); cloudSync({ force: true }); again(); }).catch(fail(b));
+      });
+      api.mine().then(function (l) {
+        var m = document.getElementById('sy-mine'); if (!m || !l.length) return;
+        m.innerHTML = '<p class="field__h">' + esc(t('sync.existing')) + '</p><div class="form__acts">' + l.map(function (x) { return '<button type="button" class="btn" data-open="' + esc(x.code) + '">' + esc(x.name + ' · ' + fmtCode(x.code)) + '</button>'; }).join('') + '</div>';
+        Array.prototype.forEach.call(m.querySelectorAll('[data-open]'), function (b) { b.addEventListener('click', function () { join(b.getAttribute('data-open'), b); }); });
+      }).catch(function () {});
+    }
+    on('sy-check', function (b) { b.disabled = true; checkPending(api).then(function (s) { if (s === 'pending') { b.disabled = false; msg(t('sync.still')); } }).catch(fail(b)); });
+    on('sy-cancel', function (b) { b.disabled = true; api.cancel(c.code).then(function () { store.del('cloud'); again(); }).catch(fail(b)); });
+    on('sy-now', function (b) { b.disabled = true; cloudSync({ force: true }); });
+    on('sy-copy', function () { if (navigator.clipboard) navigator.clipboard.writeText(fmtCode(c.code)).then(function () { msg(t('sync.copied')); }, function () {}); });
+    on('sy-leave', function (b) { if (!window.confirm(t('sync.confirmLeave'))) return; b.disabled = true; api.leave(c.code).then(function () { forgetProgram(''); again(); }).catch(fail(b)); });
+    if (!isSynced() || !c.admin || !u) return;
+    if (!syncPeople) { loadPeople(api); return; }
+    on('sy-reload', function () { syncPeople = null; again(); });
+    Array.prototype.forEach.call(main.querySelectorAll('[data-pp]'), function (b) {
+      b.addEventListener('click', function () {
+        var act = b.getAttribute('data-pp'), id = b.getAttribute('data-uid'), p = syncPeople.requests.concat(syncPeople.members).filter(function (x) { return x.uid === id; })[0]; if (!p) return;
+        if (act !== 'approve' && !window.confirm(tf('sync.q.' + act, { name: p.name || p.email }))) return;
+        b.disabled = true;
+        ({ approve: function () { return api.approve(c.code, p); }, decline: function () { return api.decline(c.code, id); }, admin: function () { return api.setAdmin(c.code, id, true); }, unadmin: function () { return api.setAdmin(c.code, id, false); }, remove: function () { return api.remove(c.code, id); } })[act]()
+          .then(function () { return loadPeople(api); }).catch(fail(b));
+      });
+    });
+  };
+  function syncStrip() {   // Home, until this device is connected
+    var c = cst(); if (isSynced() && !c.err) return '';
+    var k = isSynced() ? 'err' : c.state === 'pending' ? 'pend' : 'off';
+    return '<a class="card sync__strip" href="#/sync">' + icon('cloud', 'nav-ico') + '<span><strong>' + esc(t('sync.home.' + k)) + '</strong><span class="muted">' + esc(k === 'err' ? c.err : t('sync.home.' + k + 'Text')) + '</span></span></a>';
+  }
+
   /* ----- Forms and buttons ----- */
   function formData(f) { var o = {}; Array.prototype.forEach.call(f.elements, function (el) { if (el.name) o[el.name] = String(el.value || '').trim(); }); return o; }
   function say(id, msg, err) { var el = document.getElementById(id); if (el) { el.textContent = msg; el.classList.toggle('is-error', !!err); } }
@@ -944,6 +1213,7 @@
     var f = e.target, kind = f.getAttribute && f.getAttribute('data-form');
     if (!kind) return;
     e.preventDefault();
+    if (!canEdit()) return;
     var d = formData(f);
     if (kind === 'resident') {
       if (!d.name) { say('form-status', t('f.needName'), true); return; }
@@ -977,6 +1247,7 @@
     var b = e.target.closest ? e.target.closest('[data-act]') : null;
     if (!b) return;
     var act = b.getAttribute('data-act');
+    if (!canEdit()) return;
     if (act === 'del-resident') {
       var r = resident(b.getAttribute('data-id'));
       if (!r || !window.confirm(tf('f.confirmRemove', { name: r.name }))) return;
@@ -1033,6 +1304,7 @@
     }
     setView(key, html, title);
     if (AFTER[key]) AFTER[key].apply(null, args);
+    cloudAfterRoute();
     if (opts.focus) main.focus({ preventScroll: true });
     if (opts.keepScroll) return;
     if (restoreY !== null) { window.requestAnimationFrame(function () { window.scrollTo(0, restoreY); }); return; }
@@ -1080,16 +1352,16 @@
     try {
       for (var i = 0; i < localStorage.length; i++) {
         var k = localStorage.key(i);
-        if (k && k.indexOf(PREFIX) === 0) data[k.slice(PREFIX.length)] = localStorage.getItem(k);
+        if (k && k.indexOf(PREFIX) === 0 && CLOUD_KEYS.indexOf(k.slice(PREFIX.length)) < 0) data[k.slice(PREFIX.length)] = localStorage.getItem(k);   // this device's cloud connection is not part of a backup
       }
     } catch (e) {}
     return data;
   }
   function bkReplace(data) {
     var keys = [];
-    for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k && k.indexOf(PREFIX) === 0) keys.push(k); }
+    for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k && k.indexOf(PREFIX) === 0 && CLOUD_KEYS.indexOf(k.slice(PREFIX.length)) < 0) keys.push(k); }
     keys.forEach(function (k) { localStorage.removeItem(k); });
-    Object.keys(data).forEach(function (k) { localStorage.setItem(PREFIX + k, data[k]); });
+    Object.keys(data).forEach(function (k) { if (CLOUD_KEYS.indexOf(k) < 0) localStorage.setItem(PREFIX + k, data[k]); });
   }
   function bkSummary(data) {
     var n = Object.keys(data || {}).filter(function (k) { return k !== 'lastBackup'; }).length;
@@ -1151,7 +1423,7 @@
         Object.keys(p.data).every(function (k) { return typeof p.data[k] === 'string' && k.length < 80; });
       if (ok) Object.keys(p.data).forEach(function (k) { try { JSON.parse(p.data[k]); } catch (e) { ok = false; } });
       if (!ok) { bkStatus(bad, true); return; }
-      var msg = tf('backup.confirmImport', { date: bkDate(p.exported) || t('backup.unknownDate'), backup: bkSummary(p.data), device: bkSummary(bkCollect()) });
+      var msg = tf('backup.confirmImport', { date: bkDate(p.exported) || t('backup.unknownDate'), backup: bkSummary(p.data), device: bkSummary(bkCollect()) }) + (isSynced() && cst().admin ? '\n\n' + t('sync.importWarn') : '');
       if (!window.confirm(msg)) { bkStatus(t('backup.importCancelled')); return; }
       try {
         localStorage.setItem(BK_UNDO, JSON.stringify({ saved: new Date().toISOString(), data: bkCollect() }));

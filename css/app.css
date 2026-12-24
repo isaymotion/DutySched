@@ -462,3 +462,11 @@ button.nav-item{width:100%;border:0;background:none;font:inherit;color:inherit;t
 .hub{min-height:96px}
 html.focus-mode .home2,html.focus-mode .home2+.home{max-width:none}
 html.focus-mode .home2 h1{padding-right:52px}
+
+/* Cloud sync (1.7.0) */
+.sync__box{padding:18px 20px;margin:0 0 16px}.sync__box h2{margin:0 0 6px}.sync__box p{margin:0 0 12px}.sync__box .sync__list+h2{margin-top:22px}
+.sync__box .field{margin:0 0 14px}
+.sync__who{color:var(--ink-2)}.sync__code{letter-spacing:.08em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sync__list{list-style:none;padding:0;margin:0}.sync__list .item__main{overflow-wrap:anywhere;min-width:0}.sync__list .form__acts{margin-top:8px}
+.sync__strip{display:flex;gap:14px;align-items:center;padding:14px 16px;margin:0 0 14px;text-decoration:none;color:var(--ink)}
+.sync__strip .nav-ico{width:26px;height:26px;flex:none;color:var(--accent)}.sync__strip strong,.sync__strip .muted{display:block}
