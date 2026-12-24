@@ -5,7 +5,7 @@ import subprocess, sys, os, json, time
 from playwright.sync_api import sync_playwright
 APP = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else '.'); OUT = os.environ.get('QA_OUT', '/tmp/qa'); os.makedirs(OUT, exist_ok=True)
 URL = 'http://localhost:8766'; OWNER = 'isaymotion@gmail.com'
-DB = {'spaces': {}, 'requests': {}, 'members': {}, 'private': None, 'shared': None}; errs = []; fails = []; sent = {}
+DB = {'spaces': {}, 'requests': {}, 'members': {}, 'private': None, 'shared': None, 'drafts': {}, 'months': {}, 'old': True}; errs = []; fails = []; sent = {}
 def deny(): return {'error': 'permission-denied'}
 def call(who, op, a):
     uid, email = who['uid'], who['email']; own = email == OWNER; mem = DB['members'].get(uid); adm = own or bool(mem and mem['admin'])
@@ -31,6 +31,20 @@ def call(who, op, a):
     if op == 'pull':
         if a[1] and not adm or not (mem or own): return deny()
         r = DB['private' if a[1] else 'shared']; sent.setdefault(uid, []).append(json.dumps(r)); return r
+    if op in ('drafts', 'putDraft', 'months', 'publish', 'unpublish') and DB['old']: return deny()   # security rules older than 1.8.0
+    if op == 'drafts': return [dict(v, id=k) for k, v in DB['drafts'].items()] if adm else deny()
+    if op == 'putDraft':
+        if not adm or a[2] != DB['drafts'].get(a[1], {'rev': 0})['rev'] + 1: return deny()
+        DB['drafts'][a[1]] = {'rev': a[2], 'd': a[3]}; return None
+    if op == 'months':
+        if not (mem or own): return deny()
+        sent.setdefault(uid, []).append(json.dumps(DB['months'])); return list(DB['months'].values())
+    if op == 'publish':
+        if not adm or set(a[2]) - set('v month published by note slots people shifts'.split()): return deny()
+        DB['months'][a[1]] = a[2]; return None
+    if op == 'unpublish':
+        if not adm: return deny()
+        DB['months'].pop(a[1], None); return None
     if op == 'push':
         cur = DB['private']['rev'] if DB['private'] else 0
         if not adm or a[1] != cur + 1: return deny()
@@ -38,7 +52,7 @@ def call(who, op, a):
 MOCK = """window.DS_CLOUD=function(){var W=%s,on=localStorage.getItem('MOCKIN')==='1',api={};
 api.user=function(){return on?{uid:W.uid,email:W.email,name:W.name,owner:W.email==='%s'}:null};api.ready=function(){return Promise.resolve(api.user())};
 api.signIn=function(){on=true;localStorage.setItem('MOCKIN','1');return api.ready()};api.signOut=function(){on=false;localStorage.removeItem('MOCKIN');return Promise.resolve()};
-'space mine create status request cancel requests members approve decline setAdmin remove leave pull push'.split(' ').forEach(function(m){api[m]=function(){return window.__cloud(W,m,[].slice.call(arguments)).then(function(r){if(r&&r.error)throw{code:r.error};return r})}});return api};"""
+'space mine create status request cancel requests members approve decline setAdmin remove leave pull push drafts putDraft months publish unpublish'.split(' ').forEach(function(m){api[m]=function(){return window.__cloud(W,m,[].slice.call(arguments)).then(function(r){if(r&&r.error)throw{code:r.error};return r})}});return api};"""
 def ok(name, cond, extra=''):
     print(('ok   ' if cond else 'FAIL ') + name, extra); cond or fails.append(name)
 srv = subprocess.Popen([sys.executable, '-m', 'http.server', '8766', '-d', APP], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(1)
@@ -74,6 +88,25 @@ try:
     n = {x['name']: x['short'] for x in DB['private']['roster']}; ok('edits from two admins at once are merged', n.get('Test Resident New') == '' and n.get('Test Resident One') == 'One', DB['private']['rev'])
     go(r, 'sync'); click(r, '#sy-now', 900); go(r, 'roster'); ok('resident sees the new resident', 'Test Resident New' in r.inner_text('main'))
     ok('no sideways scroll', not any(g.evaluate('document.documentElement.scrollWidth>innerWidth') for g in (o, r, c)))
+    # ---- duty grid (1.8.0) ----
+    def assign(g, key, who): g.locator('[data-duty="%s"]:visible' % key).first.click(); g.locator('.ddlg [data-who="%s"]' % who).click(); g.locator('.ddlg [data-close]').click(); g.wait_for_timeout(100)
+    def sync(g): h = g.evaluate('location.hash'); go(g, 'sync'); click(g, '#sy-now', 900); g.goto(URL + '/' + h); g.wait_for_timeout(300)
+    new = [x['id'] for x in DB['private']['roster'] if x['name'] == 'Test Resident New'][0]
+    go(o, 'month/2027-01'); assign(o, 's-mw|2027-01-05', 'r-one'); o.wait_for_timeout(3200)
+    ok('old security rules: grid stays on the device and says so, roster still syncs', 'only on this device' in o.inner_text('main') and o.locator('#d-pub').is_disabled() and not json.loads(json.loads(ls(o))['duty:v1:cloud'])['err'])
+    DB['old'] = False; sync(o); sync(c); go(c, 'month/2027-01')
+    ok('draft reaches the other admin', '1 of 217' in c.inner_text('.dstat') and DB['drafts']['2027-01']['rev'] == 1)
+    assign(o, 's-fw|2027-01-06', new); assign(c, 's-er|2027-01-07', 'r-one'); o.wait_for_timeout(3400); c.wait_for_timeout(800); sync(c); sync(o)
+    ok('two admins filling different days are merged', len(DB['drafts']['2027-01']['d']['a']) == 3 and '3 of 217' in o.inner_text('.dstat'))
+    sync(r); go(r, 'month/2027-01'); ok('resident sees no draft', 'Not published yet' in r.inner_text('main') and r.locator('[data-duty]').count() == 0 and 's-mw|' not in ls(r))
+    click(c, '#d-pub', 1200); ok('published', '2027-01' in DB['months'] and 'is published' in c.inner_text('#d-status'), c.inner_text('.dpub').replace('\n', ' | '))
+    pub = json.dumps(DB['months']); ok('published copy has no email, note or reason', not any(x in pub for x in ('example.com', 'SECRET', 'conference')))
+    sync(r); go(r, 'month/2027-01'); ok('resident sees the published month, read-only', r.locator('.dday .dcell').count() == 3 and r.locator('[data-duty]').count() == 0); r.screenshot(path=OUT + '/grid-resident.png')
+    assign(c, 's-opu|2027-01-08', new); ok('chief is told the published copy is old', 'changed it since' in c.inner_text('.dpub')); c.wait_for_timeout(3400); sync(r); go(r, 'month/2027-01'); ok('resident still sees the published version', r.locator('.dday .dcell').count() == 3)
+    # a tap made while a sync is under way must survive
+    go(o, 'sync'); click(o, '#sy-now', 900); go(o, 'month/2027-01'); o.evaluate("document.dispatchEvent(new Event('visibilitychange'))"); assign(o, 's-gnd|2027-01-12', new); o.wait_for_timeout(3600); ok('tap during a sync is kept', 's-gnd|2027-01-12' in DB['drafts']['2027-01']['d']['a'])
+    click(c, '#d-unpub', 1200); sync(r); go(r, 'month/2027-01'); ok('taken back', not DB['months'] and 'Not published yet' in r.inner_text('main'))
+    go(c, 'sync'); go(o, 'sync')
     r.evaluate("localStorage.setItem('dutysched:undo-import',JSON.stringify({saved:'2026-12-24T00:00:00Z',data:{roster:'[{\"name\":\"Test Resident Undo\"}]'}}))")
     go(o, 'sync'); click(o, '#sy-reload', 700); click(o, '[data-pp=remove][data-uid=U-res]', 700); go(r, 'sync'); click(r, '#sy-now', 900)
     ok('removed resident: names leave the device, undo copy too', 'Test Resident' not in ls(r)); r.screenshot(path=OUT + '/sync-removed.png', full_page=True)
