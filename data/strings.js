@@ -16,7 +16,7 @@ window.STRINGS = {
     'sync.signing': 'Opening Google sign-in…',
     'sync.as': 'Signed in as {email}.',
     'sync.signOut': 'Sign out',
-    'sync.confirmOut': 'Sign out? The roster and leaves are removed from this device. They stay in the cloud and come back when you sign in and join again.',
+    'sync.confirmOut': 'Sign out? The roster and leaves are removed from this device. They stay in the cloud and come back when you sign in and join again. In this browser, it also signs you out of the Ticklers and the MMWGH Manual.',
     'sync.confirmOut0': 'Sign out on this device?',
     'sync.confirmLose': 'Your latest changes have not reached the cloud. Sign out anyway and lose them?',
     'sync.joinH': 'Join your program',

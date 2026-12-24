@@ -1,11 +1,12 @@
 rules_version = '2';
-// ONE RULES FILE FOR ALL THREE APPS. Batch Tickler, Psych Tickler and DutySched share the Firebase project "batch-tickler",
+// ONE RULES FILE FOR ALL FOUR APPS. Batch Tickler, Psych Tickler, DutySched and the MMWGH Manual share the Firebase project "batch-tickler",
 // and a project has a single Firestore rules file. This file contains ALL the rules:
 //   /batches/{b}/…   Batch Tickler  (unchanged from its 1.21.0 rules)
 //   /programs/{p}/…  Psych Tickler  (1.0.0)
+//   /programs/{p}/manual, manualParts   MMWGH Manual (1.23.0); it uses Psych Tickler's member list
 //   /duty/{d}/…      DutySched      (1.7.0)
 // Paste this whole file into Firebase console › Databases & Storage › Firestore › Rules, then Publish.
-// Never paste an older file again: it would switch the newer apps off. The same file is kept in all three repos.
+// Never paste an older file again: it would switch the newer apps off. The same file is kept in all four repos.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -202,6 +203,27 @@ service cloud.firestore {
         allow update: if mine() && resource.data.owner == request.auth.uid && request.resource.data.owner == request.auth.uid
           && request.resource.data.updated is number && request.resource.data.fields is map;
         allow delete: if pIsAdmin(p) || (signedIn() && resource.data.owner == request.auth.uid);
+      }
+
+      // MMWGH Manual, members' pages. "index" lists the packs; each pack is cut into manualParts documents of at most 900,000 characters.
+      // Members read; admins write. A part is never changed once written, only added or deleted.
+      match /manual/index {
+        allow get: if pIsMember(p) || isOwner();
+        allow create: if pIsAdmin(p) && manualIndexOk() && request.resource.data.rev == 1;
+        allow update: if pIsAdmin(p) && manualIndexOk() && request.resource.data.rev == resource.data.rev + 1;
+      }
+      function manualIndexOk() {
+        return request.resource.data.keys().hasOnly(['rev', 'updated', 'by', 'packs'])
+          && request.resource.data.by == request.auth.uid && request.resource.data.updated is number
+          && request.resource.data.rev is int
+          && request.resource.data.packs is list && request.resource.data.packs.size() <= 20;
+      }
+      match /manualParts/{id} {
+        allow get: if pIsMember(p) || isOwner();
+        allow create: if pIsAdmin(p)
+          && request.resource.data.keys().hasOnly(['d', 'by']) && request.resource.data.by == request.auth.uid
+          && request.resource.data.d is string && request.resource.data.d.size() <= 900000;
+        allow delete: if pIsAdmin(p);
       }
 
       match /events/{id} {
