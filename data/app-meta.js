@@ -3,7 +3,7 @@ window.APP_META = {
   name: 'DutySched',
   short: 'DutySched',
   tagline: 'Resident duty scheduler',
-  version: '1.5.0',
+  version: '1.6.0',
   repo: 'DutySched',
   attribution: 'App created by Isabella Navarro, MD. Latest version December 2026. isaymotion@gmail.com'
 };

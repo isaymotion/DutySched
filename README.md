@@ -14,6 +14,7 @@ Monthly posts and overnight duties for the psychiatry residents: assign, check t
 - **Holidays** (`#/holidays`): Philippine regular holidays and special non-working days for December 2026 and 2027 (`data/holidays.js`, from Proclamation No. 1006, s. 2025 and No. 1427, s. 2026); Eid'l Fitr and Eid'l Adha are marked "date not yet declared". Hide one or add Bataan / Mariveles local holidays.
 - **Posts and rules** (`#/rules`): the seven posts from `data/hospital.js`, the rules already confirmed (no post-duty day off; the chief resident takes no duties) and what is still waiting for the chief resident's answers.
 - **Google email per resident** (optional until publishing exists): the account each resident signs in with, so published duties reach the right person. Kept on the device; never printed.
+- **How to Use** (menu > How to Use): short guides to each part of the app, with a guided tour on the real screens. The words and steps are in `data/howto.js`; `js/tour.js` is the shared engine and is the same file in every app.
 - **Batch Tickler link** in the menu. Publishing is planned as a program-wide space in Firebase (all residents, not one batch) that DutySched writes and Batch Tickler / PsychTickler read; nothing is published as a public file.
 - Coming next: the duty grid (posts × days), the spacing and fair-share checks, the tally, and the printable, calendar (.ics) and Viber outputs.
 
