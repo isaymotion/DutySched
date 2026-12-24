@@ -6,9 +6,9 @@ Monthly posts and overnight duties for the psychiatry residents: assign, check t
 
 ## Features
 
-**For the chief resident (the chief resident from 1 January 2027):**
+**For the chief resident:**
 
-- **Roster** (`#/roster`): residents grouped by year level, starting from the July 2026 org chart (`data/roster-seed.js`). Each resident has a short name for the schedule, year level, the dates they are in the program, and chief-resident dates. The chief resident is left out of the duty pool for those months.
+- **Roster** (`#/roster`): residents grouped by year level. The app ships with no names: the roster is entered or imported on the device. Each resident has a short name for the schedule, year level, the dates they are in the program, and chief-resident dates. The chief resident is left out of the duty pool for those months.
 - **Leave and day-off requests** on each resident's page (`#/resident/<id>`): leave, conference, exam, day-off request or other, for one day or a range.
 - **Month** (`#/month/YYYY-MM`): calendar with weekends, holidays and who is unavailable each day, the month's duty pool and its leave list. On phones the calendar becomes a day-by-day list.
 - **Holidays** (`#/holidays`): Philippine regular holidays and special non-working days for December 2026 and 2027 (`data/holidays.js`, from Proclamation No. 1006, s. 2025 and No. 1427, s. 2026); Eid'l Fitr and Eid'l Adha are marked "date not yet declared". Hide one or add Bataan / Mariveles local holidays.
@@ -46,7 +46,6 @@ data/app-meta.js        App name, version, attribution (window.APP_META), menu l
 data/changelog.js       What's new entries (window.APP_CHANGELOG)
 data/hospital.js        Hospital, program, posts and year levels (window.HOSPITAL), shared across apps
 data/strings.js         Shell UI strings in English and Tagalog (window.STRINGS)
-data/roster-seed.js     Starting roster from the July 2026 org chart (window.ROSTER_SEED); used once per device
 data/holidays.js        Philippine holidays Dec 2026 and 2027 (window.HOLIDAYS), with sources
 icons/                  icon-192.png, icon-512.png, icon-maskable-512.png (required),
                         favicon-32.png, favicon-64.png, apple-touch-icon.png (recommended)

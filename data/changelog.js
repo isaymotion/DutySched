@@ -4,6 +4,14 @@
    then bump APP_META.version, VERSION in sw.js, and "Latest version" in the footer / README. */
 window.APP_CHANGELOG = [
   {
+    version: '1.6.1',
+    date: '2026-12-24',
+    title: 'Resident names removed from the public app',
+    items: [
+      { type: 'update', text: 'Privacy: the app no longer comes with a list of residents. A roster already saved on your device stays there. On a new device, import your backup file or add residents on the Roster screen.', href: '#/roster' }
+    ]
+  },
+  {
     version: '1.6.0',
     date: '2026-12-24',
     title: 'How to Use, with a guided tour',

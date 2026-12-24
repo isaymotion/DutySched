@@ -701,7 +701,7 @@
        roster   [{id, name, short, email, year, activeFrom, activeUntil, chiefFrom, chiefUntil, note}]
        unavail  [{id, rid, from, to, kind, note}]   kind: leave | conference | exam | request | other
        hol      {added: [{date, name, kind}], hidden: ['YYYY-MM-DD|Name', ...]}
-     Built-in data: window.ROSTER_SEED (data/roster-seed.js), window.HOLIDAYS (data/holidays.js),
+     No resident's name is ever in this repository. Built-in data: window.HOLIDAYS (data/holidays.js),
      window.HOSPITAL (data/hospital.js, shared with the other apps).
      Duty posts, shifts and spacing rules are NOT here yet: they wait for the chief resident's answers.
      =================================================================================== */
@@ -726,15 +726,9 @@
   function yearName(y) { return t('year.' + y) === 'year.' + y ? 'Year ' + y : t('year.' + y); }
 
   /* ----- Roster ----- */
-  function seedRoster() {
-    return (window.ROSTER_SEED || []).map(function (r) {
-      return { id: r.id, name: r.name, short: r.short || '', email: r.email || '', year: r.year, activeFrom: r.activeFrom || '', activeUntil: r.activeUntil || '', chiefFrom: r.chiefFrom || '', chiefUntil: r.chiefUntil || '', note: r.note || '' };
-    });
-  }
   function roster() {
     var r = store.get('roster', null);
-    if (!Array.isArray(r)) { r = seedRoster(); store.set('roster', r); }
-    return r;
+    return Array.isArray(r) ? r : [];
   }
   function saveRoster(r) { store.set('roster', r); rebuildIndex(); }
   function resident(id) { var r = roster(); for (var i = 0; i < r.length; i++) if (r[i].id === id) return r[i]; return null; }
@@ -752,7 +746,7 @@
   }
   function poolFor(ym) { return roster().filter(function (r) { var s = monthStatus(r, ym); return s === 'pool' || s === 'part'; }); }
   function byYearThenName(a, b) { return (b.year - a.year) || a.name.localeCompare(b.name); }
-  /* Short name for the calendar: the chosen short name, else first name + surname ("Resident 10", "Resident 13 Jr."). */
+  /* Short name for the calendar: the chosen short name, else first name + surname ("Juan Dela Cruz", "Juan Dela Cruz Jr."). */
   function displayName(r) {
     if (r.short) return r.short;
     var w = String(r.name || '').split(/\s+/).filter(Boolean), suf = '';
@@ -824,6 +818,7 @@
     return '<div class="wrap page"><header class="page__head"><h1>' + esc(t('nav.roster')) + '</h1><p>' + esc(tf('roster.intro', { month: monthLabel(ym), n: poolFor(ym).length })) + '</p></header>' +
       '<div class="callout"><p class="callout__title">' + esc(t('roster.checkTitle')) + '</p>' + esc(t('roster.checkText')) + '</div>' +
       '<p><a class="btn btn--solid" href="#/resident/new">' + icon('plus', 'btn__ico') + esc(t('roster.add')) + '</a></p>' +
+      (order.length ? '' : '<div class="empty"><h2>' + esc(t('roster.emptyTitle')) + '</h2><p>' + esc(t('roster.emptyText')) + '</p></div>') +
       order.map(function (y) {
         return '<h2>' + esc(yearName(y)) + ' <span class="muted count">' + years[y].length + '</span></h2><div class="list">' + years[y].map(function (x) {
           var n = unavail().filter(function (u) { return u.rid === x.id && (u.to || u.from) >= today(); }).length;
@@ -930,7 +925,7 @@
         '<div class="form__acts"><button class="btn btn--solid" type="submit">' + esc(t('hol.add')) + '</button><p class="form__status" role="status" id="hol-status"></p></div></form></div>';
   };
 
-  /* ----- Posts and rules (placeholder until the chief resident answers) ----- */
+  /* ----- Posts and rules (placeholder until the rules are confirmed) ----- */
   VIEWS.rules = function () {
     var posts = HOSP.posts || [];
     var pending = [1, 2, 3, 4, 5, 6];
