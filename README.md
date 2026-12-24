@@ -2,7 +2,7 @@
 
 Monthly posts and overnight duties for the psychiatry residents: assign, check the spacing rules, balance the load and share the schedule. It runs in the browser, works offline after the first visit, and can be installed on phones and desktops.
 
-**Live site:** https://isaymotion.github.io/DutySched/ (after GitHub Pages is switched on; see below)
+**Live site:** https://isaymotion.github.io/DutySched/
 
 ## Features
 
@@ -17,7 +17,7 @@ Monthly posts and overnight duties for the psychiatry residents: assign, check t
 - **How to Use** (menu > How to Use): short guides to each part of the app, with a guided tour on the real screens. The words and steps are in `data/howto.js`; `js/tour.js` is the shared engine and is the same file in every app.
 - **Batch Tickler link** in the menu.
 - **Cloud sync** (`#/sync`, 1.7.0): Google sign-in, a join code and approval by an admin. Admins (the chief resident) edit; residents read a copy that never contains emails, notes or reasons for leave. Code: `js/cloud.js` (adapter), the CLOUD SYNC part of `js/app.js`, `data/cloud.js` (settings) and `firestore.rules`. It uses the Firebase project "batch-tickler" under its own space, `duty/{code}`.
-- **`firestore.rules` is one file for three apps** (Batch Tickler, Psych Tickler, DutySched). After any change, copy it to all three repos and paste the whole file in Firebase console > Firestore > Rules > Publish.
+- **`firestore.rules` is one file for four apps** (Batch Tickler, Psych Tickler, DutySched, MMWGH Manual). After any change, copy it to all four repos and paste the whole file in Firebase console > Firestore > Rules > Publish.
 - Coming next: the duty grid (posts × days), the spacing and fair-share checks, the tally, and the printable, calendar (.ics) and Viber outputs.
 
 **Shared with the other isaymotion apps:**

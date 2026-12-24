@@ -4,6 +4,14 @@
    then bump APP_META.version, VERSION in sw.js, and "Latest version" in the footer / README. */
 window.APP_CHANGELOG = [
   {
+    version: '1.7.1',
+    date: '2026-12-24',
+    title: 'Signing out clears everything',
+    items: [
+      { type: 'correction', text: 'Cloud sync: signing out, leaving or being removed now also clears the copy kept for “Undo last import”, so no names stay on the device.', href: '#/sync' }
+    ]
+  },
+  {
     version: '1.7.0',
     date: '2026-12-24',
     title: 'Cloud sync: one private roster for the program',

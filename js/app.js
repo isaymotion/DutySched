@@ -1017,6 +1017,8 @@
   }
   function forgetProgram(state) {   // removed, left or signed out: the program's names leave this device
     applying = true; ['roster', 'unavail', 'hol', 'cloudBase'].forEach(function (k) { store.del(k); }); applying = false;
+    try { localStorage.removeItem(BK_UNDO); } catch (e) {}   // the undo-import snapshot also holds names
+    if (typeof bkPaint === 'function') bkPaint();
     if (state) store.set('cloud', { state: state }); else store.del('cloud');
     syncPeople = null; rebuildIndex();
   }
