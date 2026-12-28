@@ -905,14 +905,14 @@
     var offs = unavailInMonth(ym).sort(function (a, b) { return a.from < b.from ? -1 : 1; });
     var hols = holidays().filter(function (h) { return h.date.slice(0, 7) === ym; });
     var wk = 0; for (d = 1; d <= n; d++) { var w = new Date(+p[0], +p[1] - 1, d).getDay(); if (w === 0 || w === 6) wk++; }
-    return '<div class="wrap page"><header class="page__head month__head"><h1>' + esc(monthLabel(ym)) + '</h1>' +
+    return '<div class="wrap page page--month"><header class="page__head month__head"><h1><span class="print-only">' + esc(t('duty.printH')) + ' </span>' + esc(monthLabel(ym)) + '</h1>' +
         '<p>' + esc(tf('month.summary', { days: n, weekend: wk, hol: hols.length, pool: pool.length })) + '</p>' +
         '<div class="month__nav"><a class="btn" href="#/month/' + addMonths(ym, -1) + '" aria-label="' + esc(t('month.prev')) + '">‹ ' + esc(monthLabel(addMonths(ym, -1)).split(' ')[0]) + '</a>' +
         '<a class="btn" href="#/month/' + addMonths(ym, 1) + '" aria-label="' + esc(t('month.next')) + '">' + esc(monthLabel(addMonths(ym, 1)).split(' ')[0]) + ' ›</a></div></header>' +
       dutyTop(g, ym) + '<h2 class="dcal-h">' + esc(t('duty.calH')) + '</h2>' +
       '<div class="cal" role="list" aria-label="' + esc(monthLabel(ym)) + '"><div class="cal__head" aria-hidden="true">' + WD.map(function (w) { return '<span>' + w + '</span>'; }).join('') + '</div><div class="cal__grid">' + cells + '</div></div>' +
       '<p class="legend muted"><span class="lg lg--weekend"></span>' + esc(t('month.lgWeekend')) + ' <span class="lg lg--hol"></span>' + esc(t('month.lgHol')) + ' <span class="cal__off">' + esc(t('month.lgName')) + '</span> ' + esc(t('month.lgOff')) + '</p>' +
-      (g ? tallyTable(g, ym) : '') + '<div class="month__cols"><section><h2>' + esc(tf('month.poolTitle', { n: pool.length })) + '</h2>' +
+      (g ? tallyTable(g, ym) + whoTable(g, ym) + shareBox(g, ym) : '') + '<div class="month__cols"><section><h2>' + esc(tf('month.poolTitle', { n: pool.length })) + '</h2>' +
         (chief.length ? '<p class="muted">' + esc(tf('month.chiefLine', { name: chief.map(displayName).join(', ') })) + '</p>' : '') +
         '<div class="list">' + pool.map(function (r) { return '<a class="item" href="#/resident/' + encodeURIComponent(r.id) + '"><span class="item__main"><strong>' + esc(r.name) + '</strong><span class="muted">' + esc(yearName(r.year)) + '</span></span>' + statusPill(r, ym) + '</a>'; }).join('') + '</div></section>' +
       '<section><h2>' + esc(t('month.offTitle')) + '</h2>' +
@@ -1070,7 +1070,7 @@
     var f = dutyFill(g.ctx), pub = g.ctx.m.pub, changed = pub && pub.sum !== pubSum(ym), c = cst();
     return (g.ctx.rules.confirmed ? '' : '<div class="callout callout--wait"><p class="callout__title">' + esc(t('duty.draftRulesH')) + '</p>' + esc(t('duty.draftRules')) + ' <a href="#/rules">' + esc(t('duty.openRules')) + '</a></div>') +
       (isSynced() && c.planErr ? '<div class="callout callout--caution"><p class="callout__title">' + esc(t('duty.planErrH')) + '</p>' + esc(t('duty.planErr')) + '</div>' : '') +
-      '<p class="dstat"><strong>' + esc(tf('duty.filled', { got: f.got, need: f.need })) + '</strong> · ' + esc(tf(g.issues.length === 1 ? 'duty.warn1' : 'duty.warnN', { n: g.issues.length })) + '</p>' +
+      '<p class="dstat"><strong>' + esc(tf('duty.filled', { got: f.got, need: f.need })) + '</strong> · ' + esc(tf(g.issues.length === 1 ? 'duty.warn1' : 'duty.warnN', { n: g.issues.length })) + '</p>' + draftBar(g, ym, f) +
       gridTable(g, ym) +
       (g.issues.length ? '<details class="dissues" id="dissues"><summary>' + esc(tf(g.issues.length === 1 ? 'duty.warn1' : 'duty.warnN', { n: g.issues.length })) + '</summary><div class="list">' + g.issues.map(function (x) { return '<button type="button" class="item" data-duty="' + esc(cellKey(x.slot.id, x.iso)) + '"><span class="item__main"><strong>' + esc(shortDate(x.iso) + ' · ' + slotName(x.slot) + ' · ' + nameOf(x.id)) + '</strong><span class="muted">' + esc(x.w.join(' ')) + '</span></span></button>'; }).join('') + '</div></details>' : '') +
       '<div class="form__acts dpub">' + (isSynced() ? '<button type="button" class="btn btn--solid" id="d-pub"' + (c.planErr ? ' disabled' : '') + '>' + esc(tf(pub ? 'duty.pubAgain' : 'duty.publish', { month: monthLabel(ym) })) + '</button>' + (pub ? '<button type="button" class="btn" id="d-unpub">' + esc(t('duty.unpublish')) + '</button>' : '') + '<span class="muted">' + esc(pub ? tf(changed ? 'duty.pubOld' : 'duty.pubOn', { when: fmtWhen(pub.at) }) : t('duty.pubNo')) + '</span>'
@@ -1088,6 +1088,130 @@
     return { v: 1, month: ym, note: '', slots: c.slots, shifts: shifts, people: roster().filter(function (r) { return used[r.id]; }).map(function (r) { return { key: r.id, name: r.name, short: displayName(r), year: +r.year || 1 }; }) };
   }
   function pubSum(ym) { var s = JSON.stringify(pubDoc(ym)), h = 5381; for (var i = 0; i < s.length; i++) h = (h * 33 ^ s.charCodeAt(i)) >>> 0; return h.toString(36); }
+
+  /* ---- Auto-draft (1.9.0): fills the open duties only. It never breaks a rule: a duty nobody can take without a warning stays open for the chief resident. ---- */
+  var draftUndo = null;   // {ym, a}: the month as it was before the last auto-draft or clear; gone after a reload
+  function autoPlan(ym, byDate) {   // one attempt; nothing is saved
+    var c = dutyCtx(ym), pool = shuffle(poolFor(ym)), jobs = [], mine = [], n = {}, added = 0, left = 0, lo = [99, 99], hi = [0, 0];
+    pool.forEach(function (r) { n[r.id] = { all: 0, off: 0, post: {} }; });
+    function count(id, s, d) { var x = n[id]; if (!x) return; x.all++; if (c.off[d]) x.off++; x.post[s.post] = (x.post[s.post] || 0) + 1; }
+    Object.keys(c.by).forEach(function (id) { c.by[id].forEach(function (x) { if (x.iso.slice(0, 7) === ym) count(id, x.slot, x.iso); }); });
+    monthDays(ym).forEach(function (d) { c.slots.forEach(function (s) { for (var i = (c.m.a[cellKey(s.id, d)] || []).length, need = c.off[d] ? s.needOff : s.need; i < need; i++) jobs.push({ s: s, d: d, off: c.off[d] ? 1 : 0, lim: s.years.length || 99 }); }); });
+    // either day by day, or weekends and holidays first; within a day, the rows fewer year levels can take come first
+    jobs.sort(function (a, b) { return (byDate ? 0 : b.off - a.off) || (a.d < b.d ? -1 : a.d > b.d ? 1 : 0) || (a.lim - b.lim); });
+    jobs.forEach(function (j) {
+      var key = cellKey(j.s.id, j.d), on = c.m.a[key] || (c.m.a[key] = []), best = null, bs = null;
+      pool.forEach(function (r) {
+        if (on.indexOf(r.id) > -1 || dutyWarn(c, r.id, j.s, j.d).length) return;
+        var near = 99; (c.by[r.id] || []).forEach(function (x) { near = Math.min(near, Math.abs(dayGap(x.iso, j.d))); });
+        var sc = [j.off ? n[r.id].off : 0, n[r.id].all, n[r.id].post[j.s.post] || 0, -near];
+        for (var i = 0; i < sc.length; i++) { if (!bs || sc[i] < bs[i]) { best = r; bs = sc; return; } if (sc[i] > bs[i]) return; }
+      });
+      if (!best) { left++; if (!on.length) delete c.m.a[key]; return; }
+      on.push(best.id); (c.by[best.id] = c.by[best.id] || []).push({ slot: j.s, iso: j.d }); count(best.id, j.s, j.d); added++; mine.push({ id: best.id, s: j.s, d: j.d });
+    });
+    // even out weekends and holidays: whoever has the most swaps one with a weekday duty of someone who has two fewer, when neither swap breaks a rule
+    function drop(x) { var l = c.m.a[cellKey(x.s.id, x.d)], k = n[x.id]; l.splice(l.indexOf(x.id), 1); c.by[x.id] = c.by[x.id].filter(function (y) { return !(y.iso === x.d && y.slot.id === x.s.id); }); k.all--; if (c.off[x.d]) k.off--; k.post[x.s.post]--; }
+    function put(x, id) { x.id = id; c.m.a[cellKey(x.s.id, x.d)].push(id); c.by[id].push({ slot: x.s, iso: x.d }); count(id, x.s, x.d); }
+    for (var pass = 0, moved = true; moved && pass < 300; pass++) {
+      var ids = pool.map(function (r) { return r.id; }).sort(function (a, b) { return n[b].off - n[a].off; });
+      moved = ids.some(function (H) { return ids.slice().reverse().some(function (L) {
+        if (n[H].off - n[L].off < 2) return false;
+        return mine.filter(function (x) { return x.id === H && c.off[x.d]; }).some(function (x) { return mine.filter(function (y) { return y.id === L && !c.off[y.d]; }).some(function (y) {
+          drop(x); drop(y);
+          if (!dutyWarn(c, L, x.s, x.d).length && !dutyWarn(c, H, y.s, y.d).length) { put(x, L); put(y, H); return true; }
+          put(x, H); put(y, L); return false;
+        }); });
+      }); });
+    }
+    pool.forEach(function (r) { var x = n[r.id]; lo = [Math.min(lo[0], x.all), Math.min(lo[1], x.off)]; hi = [Math.max(hi[0], x.all), Math.max(hi[1], x.off)]; });
+    return { m: c.m, added: added, left: left, uneven: (hi[0] - lo[0]) + (hi[1] - lo[1]) };
+  }
+  function autoDraft(ym) {   // several attempts in two orders; the one with the fewest open duties wins, then the most even one
+    var best = null;
+    for (var i = 0; i < 16; i++) { var p = autoPlan(ym, i % 2 === 1); if (!best || p.left < best.left || (p.left === best.left && p.uneven < best.uneven)) best = p; if (!p.added) break; }
+    if (best.added) { draftUndo = { ym: ym, a: dutyMonth(ym).a }; saveMonth(ym, best.m); }
+    return { added: best.added, left: best.left };
+  }
+  function draftBar(g, ym, f) {
+    var any = Object.keys(g.a).length > 0;
+    return '<div class="form__acts ddraft"><button type="button" class="btn btn--solid" id="d-auto"' + (f.got < f.need ? '' : ' disabled') + '>' + esc(t('duty.auto')) + '</button>' +
+      (draftUndo && draftUndo.ym === ym ? '<button type="button" class="btn" id="d-undo">' + esc(t('duty.undo')) + '</button>' : '') +
+      (any ? '<button type="button" class="btn" id="d-clear">' + esc(t('duty.clear')) + '</button>' : '') +
+      '<p class="form__status" role="status" id="d-astatus"></p></div>';
+  }
+
+  /* ---- Outputs (1.9.0): by-resident table, print, text for Viber, calendar file. They read the same model as the grid, so editors get the draft and residents the published month. ---- */
+  var shareWho = '';   // '' = everyone
+  function gridShifts(g, ym) {   // [{d, s, who:[ids]}] in date order, then row order
+    var out = [];
+    monthDays(ym).forEach(function (d) { g.slots.forEach(function (s) { var who = g.a[cellKey(s.id, d)] || []; if (who.length) out.push({ d: d, s: s, who: who }); }); });
+    return out;
+  }
+  function gridPeople(g, ym) {
+    var seen = {}, ids;
+    gridShifts(g, ym).forEach(function (x) { x.who.forEach(function (id) { seen[id] = 1; }); });
+    if (g.edit) ids = poolFor(ym).sort(byYearThenName).map(function (r) { return r.id; }).concat(Object.keys(seen).filter(function (id) { return !poolFor(ym).some(function (r) { return r.id === id; }); }));
+    else ids = Object.keys(seen).sort(function (a, b) { return g.name(a).localeCompare(g.name(b)); });
+    return ids;
+  }
+  function slotHours(s) { var a = s.start.split(':'), b = s.end.split(':'), m = (+b[0] * 60 + +b[1]) - (+a[0] * 60 + +a[1]); if (m <= 0 || s.type === '24h' && m < 1440) m += 1440; if (s.type === '24h') m = 1440; return Math.round(m / 6) / 10; }
+  function whoTable(g, ym) {
+    var days = monthDays(ym), ids = gridPeople(g, ym), by = {};
+    if (!ids.length || !Object.keys(g.a).length) return '';
+    gridShifts(g, ym).forEach(function (x) { x.who.forEach(function (id) { var k = id + '|' + x.d; (by[k] = by[k] || []).push(x.s); }); });
+    return '<h2>' + esc(t('duty.whoH')) + '</h2><p class="muted dwho-h">' + esc(t('duty.whoText')) + '</p><div class="dwho table-wrap" tabindex="0" role="region" aria-label="' + esc(t('duty.whoH')) + '"><table><thead><tr><th scope="col">' + esc(t('duty.c.name')) + '</th>' +
+      days.map(function (d) { var h = holidaysOn(d)[0]; return '<th scope="col" class="' + (h ? 'is-holiday' : isOffDay(d) ? 'is-weekend' : '') + '"><span>' + WD[new Date(d + 'T00:00:00').getDay()].slice(0, 2) + '</span>' + (+d.slice(8)) + '</th>'; }).join('') + '<th scope="col">' + esc(t('duty.c.all')) + '</th><th scope="col">' + esc(t('duty.c.hours')) + '</th></tr></thead><tbody>' +
+      ids.map(function (id) {
+        var n = 0, hrs = 0;
+        return '<tr><th scope="row">' + esc(g.name(id)) + '</th>' + days.map(function (d) { var l = by[id + '|' + d] || []; n += l.length; l.forEach(function (s) { hrs += slotHours(s); }); return '<td class="' + (isOffDay(d) ? 'is-off' : '') + (l.length ? ' is-on' : '') + '">' + esc(l.map(function (s) { return s.post; }).join(' ')) + '</td>'; }).join('') + '<td>' + n + '</td><td>' + Math.round(hrs) + '</td></tr>';
+      }).join('') + '</tbody></table></div>';
+  }
+  function shareText(g, ym, who) {
+    var out = [(who ? tf('duty.txtMine', { name: g.name(who), month: monthLabel(ym) }) : tf('duty.txtAll', { month: monthLabel(ym) })).toUpperCase()], last = '', line = [];
+    function flush() { if (last) out.push('*' + shortDate(last) + (holidaysOn(last)[0] ? ' (' + holidaysOn(last)[0].name + ')' : '') + '*' + (who ? ' ' : '\n') + line.join(who ? ', ' : '\n')); line = []; }
+    gridShifts(g, ym).forEach(function (x) {
+      if (who && x.who.indexOf(who) < 0) return;
+      if (x.d !== last) { flush(); last = x.d; }
+      line.push(who ? slotName(x.s) + ' ' + x.s.start + '–' + x.s.end : slotName(x.s) + ': ' + x.who.map(g.name).join(', '));
+    });
+    flush();
+    if (out.length === 1) out.push(t('duty.txtNone'));
+    return out.join(who ? '\n' : '\n\n');
+  }
+  function icsEsc(v) { return String(v).replace(/\\/g, '\\\\').replace(/[,;]/g, '\\$&').replace(/\r?\n/g, '\\n'); }
+  function icsTime(iso, hm, plus) {   // hospital time is UTC+8 all year, so the file carries UTC and every phone shows it right
+    var p = iso.split('-'), h = hm.split(':'), d = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2] + (plus || 0), +h[0] - 8, +h[1]));
+    return d.getUTCFullYear() + pad2(d.getUTCMonth() + 1) + pad2(d.getUTCDate()) + 'T' + pad2(d.getUTCHours()) + pad2(d.getUTCMinutes()) + '00Z';
+  }
+  function shareIcs(g, ym, who) {
+    var L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//isaymotion//DutySched//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:' + icsEsc(tf('duty.txtAll', { month: monthLabel(ym) }))], stamp = icsTime(today(), '08:00');
+    gridShifts(g, ym).forEach(function (x) {
+      if (who && x.who.indexOf(who) < 0) return;
+      var next = x.s.type === '24h' || x.s.end <= x.s.start ? 1 : 0;
+      L.push('BEGIN:VEVENT', 'UID:' + x.d + '-' + x.s.id + '-' + (who || 'all') + '@dutysched', 'DTSTAMP:' + stamp, 'DTSTART:' + icsTime(x.d, x.s.start), 'DTEND:' + icsTime(x.d, x.s.end, next),
+        'SUMMARY:' + icsEsc(tf('duty.icsSum', { post: slotName(x.s) }) + (who ? '' : ': ' + x.who.map(g.name).join(', '))), 'DESCRIPTION:' + icsEsc(x.who.map(g.name).join(', ')), 'END:VEVENT');
+    });
+    L.push('END:VCALENDAR');
+    return L.join('\r\n') + '\r\n';
+  }
+  function saveFile(text, name, type, statusId) {   // installed phone apps cannot always download; the share sheet can
+    var standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone, file = null;
+    try { file = new File([text], name, { type: type }); } catch (e) {}
+    if (standalone && file && navigator.canShare && navigator.canShare({ files: [file] })) { navigator.share({ files: [file] }).then(function () { say(statusId, t('duty.fileShared')); }, function () {}); return; }
+    var url = URL.createObjectURL(new Blob([text], { type: type })), a = document.createElement('a');
+    a.href = url; a.download = name; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 4000); say(statusId, tf('duty.fileSaved', { name: name }));
+  }
+  function shareBox(g, ym) {
+    var ids = gridPeople(g, ym);
+    if (!Object.keys(g.a).length) return '';
+    if (ids.indexOf(shareWho) < 0) shareWho = '';
+    return '<section class="dshare card"><h2>' + esc(t('duty.shareH')) + '</h2><p class="muted">' + esc(t(g.edit ? 'duty.shareDraft' : 'duty.shareText')) + '</p>' +
+      '<label class="field"><span class="field__l">' + esc(t('duty.shareWho')) + '</span><select id="d-who"><option value="">' + esc(t('duty.everyone')) + '</option>' + ids.map(function (id) { return '<option value="' + esc(id) + '"' + (id === shareWho ? ' selected' : '') + '>' + esc(g.name(id)) + '</option>'; }).join('') + '</select></label>' +
+      '<textarea id="d-text" class="dshare__text" rows="7" readonly aria-label="' + esc(t('duty.textL')) + '">' + esc(shareText(g, ym, shareWho)) + '</textarea>' +
+      '<div class="form__acts"><button type="button" class="btn btn--solid" id="d-copy">' + esc(t('duty.copy')) + '</button><button type="button" class="btn" id="d-ics">' + esc(t('duty.ics')) + '</button><button type="button" class="btn" id="d-print">' + esc(t('duty.print')) + '</button><p class="form__status" role="status" id="d-sstatus"></p></div></section>';
+  }
 
   /* ---- Assign sheet: one duty, everyone in the pool, the best choices first ---- */
   var dutyDlg = null;
@@ -1131,6 +1255,24 @@
   }
   AFTER.month = function (ym) {
     if (!validMonth(ym)) ym = defaultMonth();
+    function on(id, ev, fn) { var b = document.getElementById(id); if (b) b.addEventListener(ev, fn); }
+    function after(msg, err) { redrawMonth(); say('d-astatus', msg, err); }
+    on('d-auto', 'click', function () {
+      var r = autoDraft(ym);
+      after(r.added ? tf(r.left ? 'duty.autoSome' : 'duty.autoAll', { n: r.added, left: r.left }) : t('duty.autoNone'), !r.added);
+    });
+    on('d-undo', 'click', function () { if (!draftUndo || draftUndo.ym !== ym) return; var m = dutyMonth(ym); m.a = draftUndo.a; draftUndo = null; saveMonth(ym, m); after(t('duty.undone')); });
+    on('d-clear', 'click', function () { if (!window.confirm(tf('duty.askClear', { month: monthLabel(ym) }))) return; var m = dutyMonth(ym); draftUndo = { ym: ym, a: m.a }; m.a = {}; saveMonth(ym, m); after(t('duty.cleared')); });
+    var gm = gridModel(ym);
+    on('d-who', 'change', function () { shareWho = this.value; document.getElementById('d-text').value = shareText(gm, ym, shareWho); say('d-sstatus', ''); });
+    on('d-copy', 'click', function () {
+      var ta = document.getElementById('d-text');
+      function ok() { say('d-sstatus', t('duty.copied')); }
+      function old() { ta.focus(); ta.select(); try { document.execCommand('copy') ? ok() : say('d-sstatus', t('duty.copyHand')); } catch (e) { say('d-sstatus', t('duty.copyHand')); } }
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(ta.value).then(ok, old); else old();
+    });
+    on('d-ics', 'click', function () { saveFile(shareIcs(gm, ym, shareWho), 'duty-' + ym + (shareWho ? '-mine' : '') + '.ics', 'text/calendar', 'd-sstatus'); });
+    on('d-print', 'click', function () { window.print(); });
     function act(id, ask, fn) {
       var b = document.getElementById(id); if (!b) return;
       b.addEventListener('click', function () {

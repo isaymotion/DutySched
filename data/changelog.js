@@ -4,6 +4,17 @@
    then bump APP_META.version, VERSION in sw.js, and "Latest version" in the footer / README. */
 window.APP_CHANGELOG = [
   {
+    version: '1.9.0',
+    date: '2026-12-28',
+    title: 'Auto-draft, and ways to send the schedule',
+    items: [
+      { type: 'feature', text: 'Auto-draft: one tap fills the open duties without breaking a rule, sharing weekends and holidays out as evenly as it can. What you already assigned stays, and a duty nobody can take is left open for you.', href: '#/month' },
+      { type: 'feature', text: 'Undo, and Clear the month, beside it.' },
+      { type: 'feature', text: 'By resident: the same duties with one line per resident and the duty hours.' },
+      { type: 'feature', text: 'Send, save or print: text to paste into Viber, a calendar file for your phone, and a one-page print or PDF. Choose a name to get only that resident’s duties.' }
+    ]
+  },
+  {
     version: '1.8.0',
     date: '2026-12-24',
     title: 'The duty grid',

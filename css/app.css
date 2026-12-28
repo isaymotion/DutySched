@@ -498,4 +498,22 @@ button.dcell{cursor:pointer}button.dcell:hover{background:color-mix(in srgb,var(
   .dday .dcell.is-open{border-style:dashed}.dday .dcell.is-warn{border-color:var(--bad)}.dday .dcell.is-none{opacity:.6}.dslot{font-weight:700;color:var(--ink-2);font-size:.78rem}
   .dtally th,.dtally td{padding:8px 6px;font-size:.8rem}
 }
-@media print{.dpub,.dissues{display:none}}
+.ddraft{margin:0 0 12px}.print-only{display:none}
+.dwho table{border-collapse:separate;border-spacing:0;font-size:.8rem;width:max-content;min-width:100%}
+.dwho th,.dwho td{padding:6px 5px;border-right:1px solid var(--rule);border-bottom:1px solid var(--rule);text-align:center;white-space:nowrap;background:var(--surface);font-variant-numeric:tabular-nums}
+.dwho thead th{background:var(--tint)}.dwho thead th span{display:block;color:var(--ink-3);font-weight:600;font-size:.72rem}.dwho thead th.is-holiday{background:var(--upd-bg)}
+.dwho td.is-off{background:color-mix(in srgb,var(--tint) 70%,var(--surface))}.dwho td.is-on{font-weight:700;background:color-mix(in srgb,var(--accent) 14%,var(--surface))}
+.dwho tr>th:first-child{position:sticky;left:0;z-index:2;text-align:left;min-width:104px;padding:6px 10px;box-shadow:1px 0 0 var(--rule)}
+.dshare{padding:16px 18px;margin:18px 0 22px}.dshare h2{margin-top:0}.dshare select{max-width:100%}
+.dshare__text{display:block;width:100%;margin:10px 0 12px;padding:10px 12px;border:1px solid var(--rule);border-radius:var(--r-sm);background:var(--paper);color:var(--ink);font:500 .88rem/1.45 var(--sans);resize:vertical}
+@media print{
+  @page{size:A4 landscape;margin:9mm}
+  .dpub,.dissues,.ddraft,.dshare,.month__nav,.month__cols,.cal,.legend,.dcal-h,.dstat,.dwho-h,.page--month h2+p.muted,.callout,.site-foot,.focus-exit{display:none!important}
+  .print-only{display:inline}body,.page--month{background:#fff!important;color:#000!important}.page--month{max-width:none;padding:0}.page--month h1{font-size:14pt;margin:0 0 2mm}.page--month h2{font-size:10pt;margin:4mm 0 1.5mm;break-after:avoid}.month__head p{font-size:8pt;margin:0 0 2mm}
+  .dgrid{display:block!important}.table-wrap{overflow:visible!important;max-height:none!important;border:0}
+  .dgrid table,.dwho table,.dtally table{width:100%;min-width:0;font-size:6.5pt;border-collapse:collapse;table-layout:auto}
+  .dgrid th,.dgrid td,.dwho th,.dwho td,.dtally th,.dtally td{background:#fff!important;color:#000!important;border:.5pt solid #777;padding:1pt 1.5pt;position:static!important;box-shadow:none!important;min-width:0!important}
+  .dgrid thead th.is-weekend,.dgrid thead th.is-holiday,.dgrid td.is-off,.dwho thead th.is-weekend,.dwho thead th.is-holiday,.dwho td.is-off{background:#e4e4e4!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .dcell{min-width:0;min-height:0;padding:0;font-size:6.5pt;gap:0}.dn{max-width:none;color:#000!important}.dopen,.dn>span{display:none}.dgrid tbody th .muted{font-size:5.5pt}
+  .dwho,.dtally{break-inside:avoid}.dtally table{width:auto}
+}

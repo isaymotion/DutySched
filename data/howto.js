@@ -10,13 +10,16 @@ window.HOWTO = {
   quick: ['around', 'sync', 'month', 'roster', 'holidays', 'display', 'backup'],
   topics: [
     {
-      id: 'month', title: 'Fill the duty grid', summary: 'Assign duties, check warnings, publish',
+      id: 'month', title: 'Fill the duty grid', summary: 'Assign or auto-draft, check, publish, send',
       body: [
         'Residents see the published duties here. The steps below are for people who can edit.',
         { h: 'Set the rules first' }, { steps: ['Tap **Posts and rules** in the menu.', 'Check each duty row: the shift, times, number of residents and year levels.', 'Set the free nights between overnights, then tap **Save and confirm**.'] },
         { h: 'Assign a duty' }, { steps: ['Tap **Month**, then the duty you want to fill.', 'Tap a name. The best choices come first, and any problem is written under the name.', 'Tap **Done**.'] },
         'A name in red has a warning. Open the list of warnings to see why. You can keep the assignment if you decide it is fine.',
-        { h: 'Publish the month' }, 'Tap **Publish** under the grid when it is ready. Until then it is a draft that residents cannot see. If you change it later, publish it again.'
+        { h: 'Let the app draft it' }, { steps: ['Enter the leaves and requests first, and assign any duty you have already decided.', 'Tap **Auto-draft the open duties**.', 'Read the result, then change any duty by tapping it.'] },
+        'Auto-draft keeps what you assigned and never breaks a rule. If nobody can take a duty, it stays open for you to decide. **Undo** puts the month back as it was.',
+        { h: 'Publish the month' }, 'Tap **Publish** under the grid when it is ready. Until then it is a draft that residents cannot see. If you change it later, publish it again.',
+        { h: 'Send, save or print' }, { steps: ['Scroll to **Send, save or print** under the tables.', 'Choose **Everyone** or one name.', 'Tap **Copy for Viber**, **Calendar file** or **Print or save as PDF**.'] }
       ],
       tour: [
         { quick: true, at: '#/about', target: ['.tabbar a[href="#/month"]', '#sidenav a[href="#/month"]'], title: 'Start with the month', text: 'Month has the duties, weekends, holidays and who is away each day.' }
