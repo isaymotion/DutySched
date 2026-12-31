@@ -808,7 +808,7 @@
     var ym = defaultMonth(), pool = poolFor(ym), chief = roster().filter(function (r) { return monthStatus(r, ym) === 'chief'; })[0];
     var off = unavailInMonth(ym).length, hols = holidays().filter(function (h) { return h.date.slice(0, 7) === ym; });
     var tiles = NAV.filter(function (n) { return n.tile !== false && n.href !== '#/'; });
-    return '<div class="wrap home2">' + homeTop(META.tagline || APP_NAME, t('home.h')) + syncStrip() +
+    return '<div class="wrap home2">' + homeTop(META.tagline || APP_NAME, t('home.h')) + syncStrip() + meCard() +
         homeCard('#/month/' + ym, t('home.open'), monthLabel(ym), tf('home.pool', { n: pool.length })) +
         '<div class="card checklist"><h2 class="checklist__h">' + esc(tf('home.ready', { month: monthLabel(ym) })) + '</h2>' +
           '<a class="check is-done" href="#/roster"><span class="check__mark" aria-hidden="true">✓</span><span><strong>' + esc(tf('home.pool', { n: pool.length })) + '</strong><span class="muted">' + esc(chief ? tf('home.chief', { name: displayName(chief) }) : t('home.noChief')) + '</span></span></a>' +
@@ -827,7 +827,7 @@
     var order = Object.keys(years).map(Number).sort(function (a, b) { return b - a; });
     return '<div class="wrap page"><header class="page__head"><h1>' + esc(t('nav.roster')) + '</h1><p>' + esc(tf(canEdit() ? 'roster.intro' : 'roster.introRead', { month: monthLabel(ym), n: poolFor(ym).length })) + '</p></header>' +
       (canEdit() ? '<div class="callout"><p class="callout__title">' + esc(t('roster.checkTitle')) + '</p>' + esc(t('roster.checkText')) + '</div>' +
-      '<p><a class="btn btn--solid" href="#/resident/new">' + icon('plus', 'btn__ico') + esc(t('roster.add')) + '</a></p>' : '') +
+      '<p><a class="btn btn--solid" href="#/resident/new">' + icon('plus', 'btn__ico') + esc(t('roster.add')) + '</a></p>' + bulkBox() : '') +
       (order.length ? '' : '<div class="empty"><h2>' + esc(t('roster.emptyTitle')) + '</h2><p>' + esc(t('roster.emptyText')) + '</p></div>') +
       order.map(function (y) {
         return '<h2>' + esc(yearName(y)) + ' <span class="muted count">' + years[y].length + '</span></h2><div class="list">' + years[y].map(function (x) {
@@ -886,8 +886,9 @@
   };
 
   /* ----- Month: calendar with weekends, holidays and who is unavailable ----- */
-  VIEWS.month = function (ym) {
+  VIEWS.month = function (ym, who) {
     if (!validMonth(ym)) ym = defaultMonth();
+    if (who === 'me' && meId()) shareWho = meId();   // from "My duties" on Home
     var p = ym.split('-'), first = new Date(+p[0], +p[1] - 1, 1).getDay(), n = daysIn(ym), names = {}, cells = '', g = gridModel(ym);
     roster().forEach(function (r) { names[r.id] = displayName(r); });
     for (var i = 0; i < first; i++) cells += '<div class="cal__day is-blank" aria-hidden="true"></div>';
@@ -1158,10 +1159,11 @@
     return { added: best.added, left: best.left };
   }
   function draftBar(g, ym, f) {
-    var any = Object.keys(g.a).some(function (k) { return !isPostKey(k); });
+    var any = Object.keys(g.a).some(function (k) { return !isExtraKey(k); });
     return '<div class="form__acts ddraft"><button type="button" class="btn btn--solid" id="d-auto"' + (f.got < f.need ? '' : ' disabled') + '>' + esc(t('duty.auto')) + '</button>' +
       (draftUndo && draftUndo.ym === ym ? '<button type="button" class="btn" id="d-undo">' + esc(t('duty.undo')) + '</button>' : '') +
       (any ? '<button type="button" class="btn" id="d-clear">' + esc(t('duty.clear')) + '</button>' : '') +
+      '<a class="btn" href="#/import/' + ym + '">' + esc(t('imp.open')) + '</a><a class="btn" href="#/form/' + ym + '">' + esc(t('form.open')) + '</a>' +
       '<p class="form__status" role="status" id="d-astatus"></p></div>';
   }
 
@@ -1262,7 +1264,7 @@
     var ids = gridPeople(g, ym);
     if (!gridShifts(g, ym).length) return '';
     if (ids.indexOf(shareWho) < 0) shareWho = '';
-    return '<section class="dshare card"><h2>' + esc(t('duty.shareH')) + '</h2><p class="muted">' + esc(t(g.edit ? 'duty.shareDraft' : 'duty.shareText')) + '</p>' +
+    return '<section class="dshare card" id="dshare"><h2>' + esc(t('duty.shareH')) + '</h2><p class="muted">' + esc(t(g.edit ? 'duty.shareDraft' : 'duty.shareText')) + '</p>' +
       '<label class="field"><span class="field__l">' + esc(t('duty.shareWho')) + '</span><select id="d-who"><option value="">' + esc(t('duty.everyone')) + '</option>' + ids.map(function (id) { return '<option value="' + esc(id) + '"' + (id === shareWho ? ' selected' : '') + '>' + esc(g.name(id)) + '</option>'; }).join('') + '</select></label>' +
       '<textarea id="d-text" class="dshare__text" rows="7" readonly aria-label="' + esc(t('duty.textL')) + '">' + esc(shareText(g, ym, shareWho)) + '</textarea>' +
       '<div class="form__acts"><button type="button" class="btn btn--solid" id="d-copy">' + esc(t('duty.copy')) + '</button><button type="button" class="btn" id="d-ics">' + esc(t('duty.ics')) + '</button><button type="button" class="btn" id="d-print">' + esc(t('duty.print')) + '</button><p class="form__status" role="status" id="d-sstatus"></p></div></section>';
@@ -1331,8 +1333,11 @@
     if ((g = document.getElementById('dgrid'))) g.scrollLeft = x;
     if (open && (d = document.getElementById('dissues'))) d.open = true;
   }
-  AFTER.month = function (ym) {
+  AFTER.month = function (ym, who) {
     if (!validMonth(ym)) ym = defaultMonth();
+    if (flash) { say('d-astatus', flash); flash = ''; }
+    if (who === 'me' && !AFTER.month.seen) { AFTER.month.seen = location.hash; var sb = document.getElementById('dshare'); if (sb) window.requestAnimationFrame(function () { sb.scrollIntoView({ block: 'start' }); }); }
+    if (who !== 'me') AFTER.month.seen = '';
     function on(id, ev, fn) { var b = document.getElementById(id); if (b) b.addEventListener(ev, fn); }
     Array.prototype.forEach.call(main.querySelectorAll('[data-post]'), function (b) { b.addEventListener('click', function () { openPost(b.getAttribute('data-post'), ym); }); });
     function after(msg, err) { redrawMonth(); say('d-astatus', msg, err); }
@@ -1341,7 +1346,7 @@
       after(r.added ? tf(r.left ? 'duty.autoSome' : 'duty.autoAll', { n: r.added, left: r.left }) : t('duty.autoNone'), !r.added);
     });
     on('d-undo', 'click', function () { if (!draftUndo || draftUndo.ym !== ym) return; var m = dutyMonth(ym); m.a = draftUndo.a; draftUndo = null; saveMonth(ym, m); after(t('duty.undone')); });
-    on('d-clear', 'click', function () { if (!window.confirm(tf('duty.askClear', { month: monthLabel(ym) }))) return; var m = dutyMonth(ym); draftUndo = { ym: ym, a: m.a }; var keep = {}; Object.keys(m.a).forEach(function (k) { if (isPostKey(k)) keep[k] = m.a[k]; }); m.a = keep; saveMonth(ym, m); after(t('duty.cleared')); });
+    on('d-clear', 'click', function () { if (!window.confirm(tf('duty.askClear', { month: monthLabel(ym) }))) return; var m = dutyMonth(ym); draftUndo = { ym: ym, a: m.a }; var keep = {}; Object.keys(m.a).forEach(function (k) { if (isExtraKey(k)) keep[k] = m.a[k]; }); m.a = keep; saveMonth(ym, m); after(t('duty.cleared')); });
     var gm = gridModel(ym);
     on('d-who', 'change', function () { shareWho = this.value; document.getElementById('d-text').value = shareText(gm, ym, shareWho); say('d-sstatus', ''); });
     on('d-copy', 'click', function () {
@@ -1366,6 +1371,326 @@
       return api.publish(code, ym, Object.assign(pubDoc(ym), { published: at })).then(function () { var m = dutyMonth(ym); m.pub = { at: at, sum: sum }; saveMonth(ym, m); return tf('duty.published', { month: monthLabel(ym) }); });
     });
     act('d-unpub', function () { return tf('duty.askUnpub', { month: monthLabel(ym) }); }, function (api, code) { return api.unpublish(code, ym).then(function () { var m = dutyMonth(ym); m.pub = null; saveMonth(ym, m); return t('duty.unpublished'); }); });
+  };
+
+  /* ===================================================================================
+     1.11.0: "My duties" on Home, several residents at once, paste from Google Sheets, hospital Work Schedule form
+     Extra data on this device:  me (this device's resident id, never sent), alias ({text typed in a sheet: resident id}), formNo.
+     Work Schedule changes sit in the month's own `a` map as 'f-<CODE>|YYYY-MM-DD': [resident ids], so they sync, merge and
+     back up like a duty cell, and the security rules need no change. They are never part of a published month.
+     =================================================================================== */
+  function isFormKey(k) { return k.slice(0, 2) === 'f-'; }
+  function isExtraKey(k) { return isPostKey(k) || isFormKey(k); }
+  function normName(v) { v = String(v == null ? '' : v); if (v.normalize) v = v.normalize('NFD'); return v.toLowerCase().replace(/[^a-z0-9]/g, ''); }
+
+  /* ---- My duties ---- */
+  function meId() { var id = store.get('me', ''); return typeof id === 'string' && id && resident(id) ? id : ''; }
+  function myShifts(id) {   // from today on, this month and the next; editors read the draft, residents the published month
+    var now = today(), out = [];
+    [now.slice(0, 7), addMonths(now.slice(0, 7), 1)].forEach(function (ym) {
+      var g = gridModel(ym); if (!g) return;
+      var all = gridShifts(g, ym), draft = g.edit && !(g.ctx.m.pub && g.ctx.m.pub.sum === pubSum(ym));
+      all.forEach(function (x) {
+        if (x.who.indexOf(id) < 0 || x.d < now) return;
+        var mates = [];
+        all.forEach(function (y) { if (y.d === x.d && y.s.group === x.s.group) y.who.forEach(function (w) { if (w !== id) mates.push(slotName(y.s) + ' ' + g.name(w)); }); });
+        out.push({ d: x.d, s: x.s, tm: slotTimes(x.s, x.d), mates: mates, draft: draft });
+      });
+    });
+    return out;
+  }
+  function myPosts(id, ym) {
+    var g = gridModel(ym); if (!g) return [];
+    return postRows(g, ym).map(function (x) { var e = x.list.filter(function (l) { return l.id === id; })[0]; return e ? x.post.name + (e.part ? ' (' + partText(e.part, ym) + ')' : '') : ''; }).filter(Boolean);
+  }
+  function meCard() {
+    var all = roster(); if (!all.length) return '';
+    var id = meId(), now = today(), ym = now.slice(0, 7);
+    if (!id) return '<section class="card mine" id="mine"><h2>' + esc(t('me.h')) + '</h2><p class="muted">' + esc(t('me.pickText')) + '</p><label class="field"><span class="field__l">' + esc(t('me.pick')) + '</span><select id="me-pick"><option value="">' + esc(t('me.choose')) + '</option>' +
+      all.slice().sort(byYearThenName).map(function (r) { return '<option value="' + esc(r.id) + '">' + esc(r.name) + '</option>'; }).join('') + '</select></label></section>';
+    var list = myShifts(id), tod = list.filter(function (x) { return x.d === now; }), posts = myPosts(id, ym), SHOW = 6;
+    var left = list.filter(function (x) { return x.s.group === 'duty' && x.d.slice(0, 7) === ym; }), offN = left.filter(function (x) { return isOffDay(x.d); }).length;
+    function line(x) { return '<div class="item' + (x.d === now ? ' is-today' : '') + '"><span class="item__main"><strong>' + esc(shortDate(x.d) + ' · ' + slotName(x.s)) + '</strong><span class="muted">' + esc(x.tm.start + '–' + x.tm.end + (x.mates.length ? ' · ' + tf('me.with', { names: x.mates.join(', ') }) : '') + (x.draft ? ' · ' + t('me.draft') : '')) + '</span></span></div>'; }
+    return '<section class="card mine" id="mine"><h2>' + esc(t('me.h')) + '</h2><p class="mine__who"><strong>' + esc(nameOf(id)) + '</strong> <button type="button" class="link-btn" id="me-change">' + esc(t('me.change')) + '</button></p>' +
+      (tod.length ? '<p class="mine__today">' + esc(tf('me.today', { what: tod.map(function (x) { return slotName(x.s) + ' ' + x.tm.start + '–' + x.tm.end; }).join(', ') })) + '</p>' : '') +
+      (posts.length ? '<p class="mine__post"><span class="muted">' + esc(tf('me.post', { month: monthLabel(ym).split(' ')[0] })) + '</span> ' + esc(posts.join(', ')) + '</p>' : '') +
+      (list.length ? '<div class="list">' + list.slice(0, SHOW).map(line).join('') + '</div>' +
+          (list.length > SHOW ? '<details class="mine__more"><summary>' + esc(tf('me.more', { n: list.length - SHOW })) + '</summary><div class="list">' + list.slice(SHOW).map(line).join('') + '</div></details>' : '') +
+          '<p class="muted mine__sum">' + esc(tf(left.length === 1 ? 'me.left1' : 'me.leftN', { n: left.length, month: monthLabel(ym).split(' ')[0], off: offN })) + '</p>' +
+          '<p><a class="btn" href="#/month/' + list[0].d.slice(0, 7) + '/me">' + esc(t('me.file')) + '</a></p>'
+        : '<p class="muted">' + esc(t('me.none')) + '</p>') + '</section>';
+  }
+  AFTER.home = function () {
+    var p = document.getElementById('me-pick'), c = document.getElementById('me-change');
+    if (p) p.addEventListener('change', function () { if (p.value) { store.set('me', p.value); route({ keepScroll: true }); } });
+    if (c) c.addEventListener('click', function () { store.del('me'); route({ keepScroll: true }); var s = document.getElementById('me-pick'); if (s) s.focus(); });
+  };
+
+  /* ---- Several residents at once: one per line, parts separated by | or a tab ---- */
+  function bulkBox() {
+    return '<details class="card bulk"><summary>' + esc(t('bulk.h')) + '</summary><p class="muted">' + rich(t('bulk.text')) + '</p>' +
+      '<textarea id="bulk-text" class="dshare__text" rows="6" aria-label="' + esc(t('bulk.h')) + '" placeholder="' + esc(t('bulk.ph')) + '"></textarea>' +
+      '<div class="form__acts"><button type="button" class="btn btn--solid" id="bulk-add">' + esc(t('bulk.add')) + '</button><p class="form__status" role="status" id="bulk-status"></p></div></details>';
+  }
+  function bulkParse(text) {
+    var YW = { first: 1, second: 2, third: 3, fourth: 4 }, out = [];
+    String(text || '').split(/\r?\n/).forEach(function (ln) {
+      var f = ln.split(/\s*[|\t]\s*/).map(function (x) { return x.trim(); }), name = str(f[0], 120);
+      if (!name) return;
+      var r = { id: '', name: name, short: '', email: '', year: 1, activeFrom: '', activeUntil: '', chiefFrom: '', chiefUntil: '', note: '' };
+      f.slice(1).forEach(function (x) {
+        var m;
+        if (!x) return;
+        if (/^[1-9]$/.test(x)) r.year = +x;
+        else if ((m = /^(first|second|third|fourth)(\s+year)?$/i.exec(x))) r.year = YW[m[1].toLowerCase()];
+        else if ((m = /^(chief|from|until)\s+(\d{4}-\d{2}-\d{2})$/i.exec(x)) && validIso(m[2])) r[{ chief: 'chiefFrom', from: 'activeFrom', until: 'activeUntil' }[m[1].toLowerCase()]] = m[2];
+        else if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x)) r.email = x.toLowerCase();
+        else if (!r.short) r.short = str(x, 40);
+      });
+      out.push(r);
+    });
+    return out;
+  }
+  AFTER.roster = function () {
+    var b = document.getElementById('bulk-add'); if (!b) return;
+    b.addEventListener('click', function () {
+      if (!canEdit()) return;
+      var list = bulkParse(document.getElementById('bulk-text').value), r = roster().slice(), have = {}, mail = {}, added = 0, skip = 0;
+      r.forEach(function (x) { have[normName(x.name)] = 1; if (x.email) mail[x.email] = 1; });
+      list.forEach(function (x, i) {
+        var k = normName(x.name);
+        if (!k || have[k]) { skip++; return; }
+        if (x.email && mail[x.email]) x.email = '';
+        have[k] = 1; if (x.email) mail[x.email] = 1; x.id = uid('r') + i; r.push(x); added++;
+      });
+      if (!list.length) { say('bulk-status', t('bulk.none'), true); return; }
+      if (added) saveRoster(r);
+      var msg = tf(added === 1 ? 'bulk.done1' : 'bulk.doneN', { n: added }) + (skip ? ' ' + tf('bulk.skip', { n: skip }) : '');
+      route({ keepScroll: true }); var box = main.querySelector('.bulk'); if (box) box.open = true; say('bulk-status', msg, !added);
+    });
+  };
+
+  /* ---- Paste from Google Sheets: the calendar made by hand becomes the month's duties ---- */
+  function tsvRows(text) {
+    text = String(text || '');
+    var sep = text.indexOf('\t') > -1 ? '\t' : ',', rows = [], row = [], cell = '', q = false, i, ch;
+    for (i = 0; i < text.length; i++) {
+      ch = text.charAt(i);
+      if (q) { if (ch === '"') { if (text.charAt(i + 1) === '"') { cell += '"'; i++; } else q = false; } else cell += ch; }
+      else if (ch === '"' && cell === '') q = true;
+      else if (ch === sep) { row.push(cell); cell = ''; }
+      else if (ch === '\n' || ch === '\r') { if (ch === '\r' && text.charAt(i + 1) === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; }
+      else cell += ch;
+    }
+    row.push(cell); rows.push(row);
+    return rows.map(function (r) { return r.map(function (c) { return c.replace(/\s*[\r\n]+\s*/g, ' / ').replace(/\s+/g, ' ').trim(); }); });
+  }
+  var WDRE = /^(sun|mon|tue|wed|thu|fri|sat)/i, WDIX = { sun: 0, mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6 };
+  /* -> {cells: [{key, sid, d, names: [text]}], covered: {cell key: 1}, rows: [row names found], wrong: day numbers under the wrong weekday} */
+  function parseSheet(text, ym, slots) {
+    var rows = tsvRows(text), cols = null, label = 0, cur = {}, maxDay = 0, bySlot = {}, out = { cells: [], covered: {}, rows: [], wrong: 0 }, seenRow = {};
+    slots.forEach(function (s) { bySlot[normName(s.post)] = s; });
+    rows.forEach(function (r) {
+      var wd = [], nums = [], i, m;
+      for (i = 0; i < r.length; i++) if ((m = WDRE.exec(r[i])) && /^[a-z]+\.?$/i.test(r[i])) wd.push([i, WDIX[m[1].toLowerCase()]]);
+      if (wd.length >= 3) {   // a header row: the day columns start again
+        var run = [wd[0]]; for (i = 1; i < wd.length && wd[i][0] === wd[i - 1][0] + 1; i++) run.push(wd[i]);   // only the first unbroken run: side tables are left out
+        cols = {}; run.forEach(function (x) { cols[x[0]] = x[1]; }); label = Math.max(0, run[0][0] - 1); cur = {}; maxDay = 0; return;
+      }
+      var s = bySlot[normName(r[label])];
+      if (!s) {   // a row of day numbers?
+        var idx = cols ? Object.keys(cols).map(Number) : r.map(function (x, j) { return j; }).filter(function (j) { return j !== label; });
+        idx.forEach(function (j) { if (/^\d{1,2}$/.test(r[j] || '') && +r[j] >= 1 && +r[j] <= 31) nums.push([j, +r[j]]); });
+        if (!nums.length || (!cols && idx.some(function (j) { return r[j] && !/^\d{1,2}$/.test(r[j]); }))) return;
+        cur = {};
+        nums.forEach(function (x) {
+          if (x[1] < maxDay || x[1] > daysIn(ym)) return;   // the first days of the next month
+          var d = ym + '-' + pad2(x[1]);
+          if (cols && new Date(d + 'T00:00:00').getDay() !== cols[x[0]]) { out.wrong++; return; }
+          cur[x[0]] = d; maxDay = x[1];
+        });
+        return;
+      }
+      Object.keys(cur).forEach(function (j) {
+        var d = cur[j], key = cellKey(s.id, d), v = r[j] || '';
+        out.covered[key] = 1;
+        var names = v.split(/\s*[\/,&+;]\s*/).map(function (x) { return x.trim(); }).filter(function (x) { return x && !/^[-–—.·]+$/.test(x) && !/^(jr|sr|md|ii|iii|iv)\.?$/i.test(x); });
+        if (names.length) out.cells.push({ key: key, sid: s.id, d: d, names: names });
+      });
+      if (Object.keys(cur).length && !seenRow[s.id]) { seenRow[s.id] = 1; out.rows.push(s.post); }
+    });
+    return out;
+  }
+  function nameKeys(r) {   // every way a sheet may write this resident: full name, short name, surname (one to three words), first name
+    var base = String(r.name || '').replace(/,?\s*m\.?d\.?\s*$/i, '').replace(/,?\s*(jr|sr|ii|iii|iv)\.?\s*$/i, ''), w = base.split(/\s+/).filter(Boolean), o = {};
+    [r.name, base, r.short, displayName(r), w[0], w.slice(-1).join(' '), w.slice(-2).join(' '), w.slice(-3).join(' ')].forEach(function (x) { var k = normName(x); if (k) o[k] = 1; });
+    return o;
+  }
+  function matchNames(names) {   // {norm: {text, n, ids: [candidates], pick}}
+    var all = roster(), keys = all.map(nameKeys), alias = store.get('alias', null) || {}, out = {};
+    names.forEach(function (text) {
+      var k = normName(text); if (!k) return;
+      if (out[k]) { out[k].n++; return; }
+      var ids = []; all.forEach(function (r, i) { if (keys[i][k]) ids.push(r.id); });
+      out[k] = { text: text, n: 1, ids: ids, pick: alias[k] && resident(alias[k]) ? alias[k] : ids.length === 1 ? ids[0] : '' };
+    });
+    return out;
+  }
+  var imp = null;   // {ym, text, res, who}: the paste being checked; gone after a reload
+  var flash = '';   // one line shown on the month page after an import
+  TITLES['import'] = 'Paste from Google Sheets';
+  VIEWS['import'] = function (ym) {
+    if (!validMonth(ym)) ym = defaultMonth();
+    if (!canEdit()) return missingView();
+    if (imp && imp.ym !== ym) imp = null;
+    var html = '<div class="wrap page"><p class="crumb"><a href="#/month/' + ym + '">' + esc(monthLabel(ym)) + '</a> / ' + esc(t('imp.h')) + '</p><header class="page__head"><h1>' + esc(t('imp.h')) + '</h1><p>' + esc(tf('imp.intro', { month: monthLabel(ym) })) + '</p></header>' +
+      '<ol class="imp__steps"><li>' + rich(t('imp.s1')) + '</li><li>' + rich(t('imp.s2')) + '</li><li>' + rich(t('imp.s3')) + '</li></ol>' +
+      '<textarea id="imp-text" class="dshare__text imp__text" rows="8" spellcheck="false" aria-label="' + esc(t('imp.textL')) + '" placeholder="' + esc(t('imp.ph')) + '">' + esc(imp ? imp.text : '') + '</textarea>' +
+      '<div class="form__acts"><button type="button" class="btn btn--solid" id="imp-read">' + esc(t('imp.read')) + '</button><p class="form__status" role="status" id="imp-status"></p></div>';
+    if (imp && imp.res) {
+      var res = imp.res, keys = Object.keys(imp.who), ask = keys.filter(function (k) { return imp.who[k].ids.length !== 1; }), days = {}, all = roster().slice().sort(byYearThenName);
+      res.cells.forEach(function (c) { days[c.d] = 1; });
+      html += '<section class="card imp__found" id="imp-found"><h2>' + esc(t('imp.foundH')) + '</h2>';
+      var wrong = res.wrong ? '<div class="callout callout--caution"><p class="callout__title">' + esc(t('imp.wrongH')) + '</p>' + esc(tf('imp.wrong', { n: res.wrong, month: monthLabel(ym) })) + '</div>' : '';
+      if (!res.cells.length) html += wrong + '<p>' + esc(t('imp.nothing')) + '</p>';
+      else {
+        html += '<p><strong>' + esc(tf('imp.found', { n: res.cells.reduce(function (n, c) { return n + c.names.length; }, 0), days: Object.keys(days).length })) + '</strong> ' + esc(tf('imp.rows', { rows: res.rows.join(', ') })) + '</p>' +
+          wrong +
+          (ask.length ? '<h3>' + esc(t('imp.askH')) + '</h3><p class="muted">' + esc(t('imp.askText')) + '</p>' + ask.map(function (k) {
+            var w = imp.who[k];
+            return '<label class="field"><span class="field__l">' + esc(tf(w.n === 1 ? 'imp.name1' : 'imp.nameN', { name: w.text, n: w.n })) + '</span><select data-imp="' + esc(k) + '"><option value="">' + esc(t('imp.skip')) + '</option>' +
+              all.slice().sort(function (a, b) { return (w.ids.indexOf(b.id) > -1) - (w.ids.indexOf(a.id) > -1); }).map(function (r) { return '<option value="' + esc(r.id) + '"' + (w.pick === r.id ? ' selected' : '') + '>' + esc(r.name) + '</option>'; }).join('') + '</select></label>';
+          }).join('') : '<p class="muted">' + esc(tf('imp.allKnown', { n: keys.length })) + '</p>') +
+          '<p class="muted">' + esc(tf('imp.warn', { month: monthLabel(ym) })) + '</p>' +
+          '<div class="form__acts"><button type="button" class="btn btn--solid" id="imp-apply">' + esc(tf('imp.apply', { month: monthLabel(ym) })) + '</button></div>';
+      }
+      html += '</section>';
+    }
+    return html + '</div>';
+  };
+  AFTER['import'] = function (ym) {
+    if (!validMonth(ym)) ym = defaultMonth();
+    var rd = document.getElementById('imp-read'), ap = document.getElementById('imp-apply'); if (!rd) return;
+    rd.addEventListener('click', function () {
+      var text = document.getElementById('imp-text').value;
+      if (!text.trim()) { say('imp-status', t('imp.empty'), true); return; }
+      var res = parseSheet(text, ym, rules().slots), names = [];
+      res.cells.forEach(function (c) { c.names.forEach(function (n) { names.push(n); }); });
+      imp = { ym: ym, text: text, res: res, who: matchNames(names) };
+      route({ keepScroll: true });
+      var f = document.getElementById('imp-found'); if (f && f.scrollIntoView) f.scrollIntoView({ block: 'start' });
+    });
+    Array.prototype.forEach.call(main.querySelectorAll('[data-imp]'), function (s) { s.addEventListener('change', function () { if (imp) imp.who[s.getAttribute('data-imp')].pick = s.value; }); });
+    if (ap) ap.addEventListener('click', function () {
+      if (!imp || !imp.res) return;
+      var m = dutyMonth(ym), alias = store.get('alias', null) || {}, put = 0, left = 0;
+      draftUndo = { ym: ym, a: dutyMonth(ym).a };
+      Object.keys(imp.res.covered).forEach(function (k) { delete m.a[k]; });
+      imp.res.cells.forEach(function (c) {
+        var ids = [];
+        c.names.forEach(function (n) { var w = imp.who[normName(n)], id = w && w.pick; if (id && resident(id)) { if (ids.indexOf(id) < 0) ids.push(id); } else left++; });
+        if (ids.length) { m.a[c.key] = ids; put += ids.length; }
+      });
+      Object.keys(imp.who).forEach(function (k) { var w = imp.who[k]; if (w.pick && w.ids.length !== 1) alias[k] = w.pick; });
+      store.set('alias', alias); saveMonth(ym, m);
+      flash = tf('imp.done', { n: put }) + (left ? ' ' + tf('imp.left', { n: left }) : '');
+      imp = null; location.hash = '#/month/' + ym;
+    });
+  };
+
+  /* ---- Hospital Work Schedule form: 8 on a working day, 24 on a duty day, X on a free weekend or holiday ---- */
+  var FCODES = ['8', 'A8', '24', '16', 'X', 'OC'];
+  function fText(code) { return code === 'A8' ? '8' : code; }
+  function fClass(code) { return /^(8|A8|24|16|X|OC)$/.test(code) ? 'fc--' + code.toLowerCase() : code ? 'fc--lv' : 'fc--none'; }
+  function formAuto(r, d, duty) {
+    if (!isActiveOn(r, d)) return '';
+    if (duty[r.id + '|' + d]) return '24';
+    var u = unavailOn(d).filter(function (x) { return x.rid === r.id; })[0];
+    if (u && u.kind === 'leave') return 'L';
+    if (u && (u.kind === 'conference' || u.kind === 'exam')) return 'A8';
+    return isOffDay(d) ? 'X' : '8';
+  }
+  function formModel(ym) {
+    var c = dutyCtx(ym), sl = {}, duty = {}, over = {}, days = monthDays(ym);
+    c.slots.forEach(function (s) { sl[s.id] = s; });
+    Object.keys(c.m.a).forEach(function (k) {
+      var p = k.split('|');
+      if (isFormKey(k)) c.m.a[k].forEach(function (id) { over[id + '|' + p[1]] = p[0].slice(2); });
+      else if (sl[p[0]] && sl[p[0]].group === 'duty') c.m.a[k].forEach(function (id) { duty[id + '|' + p[1]] = 1; });
+    });
+    var people = roster().filter(function (r) { return monthStatus(r, ym) !== 'out'; }).sort(function (a, b) { return ((monthStatus(b, ym) === 'chief') - (monthStatus(a, ym) === 'chief')) || byYearThenName(a, b); });
+    return { days: days, rows: people.map(function (r) {
+      var hours = 0, cells = days.map(function (d) {
+        var o = over[r.id + '|' + d], code = o || formAuto(r, d, duty), n = parseInt(fText(code), 10);
+        if (!isNaN(n)) hours += n;
+        return { d: d, code: code, set: !!o };
+      });
+      return { r: r, cells: cells, hours: hours, total: Math.round(hours / 8 * 10) / 10 };
+    }) };
+  }
+  function formTsv(f, first) {
+    return f.rows.map(function (x, i) { return [first + i, x.r.name, t('form.area'), 'N/A'].concat(x.cells.map(function (c) { return fText(c.code); })).concat([x.total]).join('\t'); }).join('\n');
+  }
+  TITLES.form = 'Work Schedule';
+  VIEWS.form = function (ym) {
+    if (!validMonth(ym)) ym = defaultMonth();
+    if (!canEdit()) return missingView();
+    var f = formModel(ym), first = int0(store.get('formNo', 1), 1, 999) || 1;
+    var head = '<div class="wrap page page--form"><p class="crumb"><a href="#/month/' + ym + '">' + esc(monthLabel(ym)) + '</a> / ' + esc(t('form.h')) + '</p><header class="page__head"><h1>' + esc(t('form.h')) + ' <span class="print-only">' + esc(monthLabel(ym)) + '</span></h1><p class="fhide">' + esc(tf('form.intro', { month: monthLabel(ym) })) + '</p>' +
+      '<div class="month__nav"><a class="btn" href="#/form/' + addMonths(ym, -1) + '">‹ ' + esc(monthLabel(addMonths(ym, -1)).split(' ')[0]) + '</a><a class="btn" href="#/form/' + addMonths(ym, 1) + '">' + esc(monthLabel(addMonths(ym, 1)).split(' ')[0]) + ' ›</a></div></header>';
+    if (!f.rows.length) return head + '<div class="empty"><h2>' + esc(t('roster.emptyTitle')) + '</h2><p><a href="#/roster">' + esc(t('nav.roster')) + '</a></p></div></div>';
+    return head + '<p class="flegend">' + [['24', 'form.l24'], ['8', 'form.l8'], ['A8', 'form.la8'], ['X', 'form.lx'], ['L', 'form.llv']].map(function (x) { return '<span><span class="fc ' + fClass(x[0]) + '">' + esc(fText(x[0])) + '</span> ' + esc(t(x[1])) + '</span>'; }).join('') + '</p>' +
+      '<div class="dwho dform table-wrap" id="dform" tabindex="0" role="region" aria-label="' + esc(t('form.h') + ', ' + monthLabel(ym)) + '"><table><thead><tr><th scope="col">' + esc(t('form.name')) + '</th>' +
+      f.days.map(function (d) { var h = holidaysOn(d)[0]; return '<th scope="col" class="' + (h ? 'is-holiday' : isOffDay(d) ? 'is-weekend' : '') + '"' + (h ? ' title="' + esc(h.name) + '"' : '') + '><span>' + WD[new Date(d + 'T00:00:00').getDay()].slice(0, 2) + '</span>' + (+d.slice(8)) + '</th>'; }).join('') + '<th scope="col">' + esc(t('form.total')) + '</th></tr></thead><tbody>' +
+      f.rows.map(function (x, i) {
+        return '<tr><th scope="row"><span class="fno">' + (first + i) + '</span> <span class="fname-full">' + esc(x.r.name) + '</span><span class="fname-short" aria-hidden="true">' + esc(displayName(x.r)) + '</span></th>' + x.cells.map(function (c) {
+          return '<td><button type="button" class="fc ' + fClass(c.code) + (c.set ? ' is-set' : '') + '" data-fc="' + esc(x.r.id + '|' + c.d) + '" aria-label="' + esc(displayName(x.r) + ', ' + shortDate(c.d) + ': ' + (fText(c.code) || t('form.blank')) + (c.set ? ', ' + t('form.changed') : '')) + '">' + esc(fText(c.code) || '·') + '</button></td>';
+        }).join('') + '<td class="ftotal">' + x.total + '</td></tr>';
+      }).join('') + '</tbody></table></div>' +
+      '<p class="muted fhide">' + esc(t('form.note')) + '</p>' +
+      '<section class="card dshare fhide"><h2>' + esc(t('form.outH')) + '</h2><p class="muted">' + esc(t('form.outText')) + '</p>' +
+        '<label class="field field--xs"><span class="field__l">' + esc(t('form.first')) + '</span><input type="number" inputmode="numeric" id="f-first" min="1" max="999" value="' + first + '"></label>' +
+        '<div class="form__acts"><button type="button" class="btn btn--solid" id="f-copy">' + esc(t('form.copy')) + '</button><button type="button" class="btn" id="f-print">' + esc(t('duty.print')) + '</button><p class="form__status" role="status" id="f-status"></p></div></section></div>';
+  };
+  function redrawForm() { var g = document.getElementById('dform'), x = g ? g.scrollLeft : 0; route({ keepScroll: true }); if ((g = document.getElementById('dform'))) g.scrollLeft = x; }
+  function openFormCell(key, ym) {
+    var p = key.split('|'), rid = p[0], iso = p[1], r = resident(rid); if (!r || !canEdit()) return;
+    closeDuty();
+    var dlg = dutyDlg = document.createElement('dialog'); dlg.className = 'ddlg'; dlg.setAttribute('aria-labelledby', 'ddlg-h'); document.body.appendChild(dlg);
+    var m = dutyMonth(ym), cur = '';
+    Object.keys(m.a).forEach(function (k) { if (isFormKey(k) && k.split('|')[1] === iso && m.a[k].indexOf(rid) > -1) cur = k.split('|')[0].slice(2); });
+    var NAMES = { '8': 'form.l8', 'A8': 'form.la8', '24': 'form.l24', '16': 'form.l16', 'X': 'form.lx', 'OC': 'form.loc' };
+    function opt(code, label) { return '<button type="button" class="item" data-code="' + esc(code) + '" aria-pressed="' + (cur === code) + '"><span class="dtick" aria-hidden="true">' + (cur === code ? '✓' : '') + '</span><span class="item__main"><strong>' + esc(label) + '</strong></span></button>'; }
+    dlg.innerHTML = '<div class="ddlg__head"><div><h2 id="ddlg-h">' + esc(displayName(r) + ' · ' + shortDate(iso)) + '</h2><p class="muted">' + esc(t('form.pick')) + '</p></div><button type="button" class="btn sheet__done" data-close>' + esc(t('duty.done')) + '</button></div><div class="ddlg__list">' +
+      opt('', t('form.auto')) + FCODES.map(function (c) { return opt(c, fText(c) + ' · ' + t(NAMES[c])); }).join('') +
+      '<form class="fcode" id="f-code"><label class="field"><span class="field__l">' + esc(t('form.other')) + '</span><input name="code" maxlength="4" autocapitalize="characters" autocomplete="off" value="' + esc(FCODES.indexOf(cur) < 0 ? cur : '') + '"></label><button class="btn" type="submit">' + esc(t('form.set')) + '</button></form></div>';
+    function set(code) {
+      var mm = dutyMonth(ym);
+      Object.keys(mm.a).forEach(function (k) { if (isFormKey(k) && k.split('|')[1] === iso) mm.a[k] = mm.a[k].filter(function (x) { return x !== rid; }); });
+      if (code) { var k = 'f-' + code + '|' + iso; mm.a[k] = (mm.a[k] || []).concat([rid]); }
+      saveMonth(ym, mm); closeDuty(); redrawForm();
+      var b = Array.prototype.filter.call(main.querySelectorAll('[data-fc]'), function (x) { return x.getAttribute('data-fc') === key; })[0]; if (b) b.focus({ preventScroll: true });
+    }
+    dlg.addEventListener('click', function (e) {
+      if (e.target === dlg || (e.target.closest && e.target.closest('[data-close]'))) { closeDuty(); return; }
+      var b = e.target.closest && e.target.closest('[data-code]'); if (b) set(b.getAttribute('data-code'));
+    });
+    dlg.addEventListener('submit', function (e) { e.preventDefault(); var v = String(dlg.querySelector('[name=code]').value || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4); if (v) set(v); });
+    dlg.addEventListener('close', function () { if (dutyDlg === dlg) dutyDlg = null; dlg.remove(); });
+    if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
+  }
+  AFTER.form = function (ym) {
+    if (!validMonth(ym)) ym = defaultMonth();
+    var tb = document.getElementById('dform'), cp = document.getElementById('f-copy'), pr = document.getElementById('f-print'), no = document.getElementById('f-first'); if (!tb) return;
+    tb.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-fc]'); if (b) openFormCell(b.getAttribute('data-fc'), ym); });
+    no.addEventListener('change', function () { store.set('formNo', int0(no.value, 1, 999) || 1); setTimeout(function () { if (parts()[0] === 'form') redrawForm(); }, 0); });
+    pr.addEventListener('click', function () { window.print(); });
+    cp.addEventListener('click', function () {
+      var text = formTsv(formModel(ym), int0(store.get('formNo', 1), 1, 999) || 1);
+      function ok() { say('f-status', t('form.copied')); }
+      function old() { var ta = document.createElement('textarea'); ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); var done = false; try { done = document.execCommand('copy'); } catch (e) {} ta.remove(); say('f-status', t(done ? 'form.copied' : 'duty.copyHand'), !done); }
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(ok, old); else old();
+    });
   };
 
   /* ---- Drafts and rules in the cloud: one document each, for admins; published months: for every member ---- */
@@ -1516,7 +1841,7 @@
     return { roster: ros, unavail: merge3(b.unavail, l.unavail, r.unavail, id).filter(function (u) { return ok[u.rid]; }), hol: { added: merge3(b.hol.added, l.hol.added, r.hol.added, holKey), hidden: merge3(b.hol.hidden, l.hol.hidden, r.hol.hidden, self) } };
   }
   function forgetProgram(state) {   // removed, left or signed out: the program's names leave this device
-    applying = true; ['roster', 'unavail', 'hol', 'cloudBase', 'rules', 'duty', 'pubs', 'planBase'].forEach(function (k) { store.del(k); }); applying = false;
+    applying = true; ['roster', 'unavail', 'hol', 'cloudBase', 'rules', 'duty', 'pubs', 'planBase', 'me', 'alias'].forEach(function (k) { store.del(k); }); applying = false;
     try { localStorage.removeItem(BK_UNDO); } catch (e) {}   // the undo-import snapshot also holds names
     if (typeof bkPaint === 'function') bkPaint();
     if (state) store.set('cloud', { state: state }); else store.del('cloud');

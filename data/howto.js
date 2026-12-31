@@ -10,6 +10,14 @@ window.HOWTO = {
   quick: ['around', 'sync', 'month', 'roster', 'holidays', 'display', 'backup'],
   topics: [
     {
+      id: 'mine', title: 'See your own duties', summary: 'Your next duties and post on Home',
+      body: [
+        { steps: ['Open **Home**.', 'Under **My duties**, choose your name. You do this once on each device.', 'Read your next duties, who is on with you, and your post this month.', 'Tap **My calendar file and text** to put your duties in your phone calendar or to copy them.'] },
+        'Residents see a month once it is published. People who can edit see the draft, marked **draft, not published yet**.',
+        'Your choice of name stays on this device. Tap **Change** to pick another name.'
+      ]
+    },
+    {
       id: 'month', title: 'Fill the duty grid', summary: 'Assign or auto-draft, check, publish, send',
       body: [
         'Residents see the published duties here. The steps below are for people who can edit.',
@@ -27,10 +35,22 @@ window.HOWTO = {
       ]
     },
     {
+      id: 'sheet', title: 'Use the Google Sheets calendar', summary: 'Paste the calendar in, get the Work Schedule form out',
+      body: [
+        'This part is for people who can edit. The calendar can still be made in Google Sheets as before.',
+        { h: 'Paste the calendar in' }, { steps: ['In Google Sheets, select the calendar from the row with **Monday, Tuesday…** down to the last week, and copy it.', 'In the app, tap **Month**, then **Paste from Google Sheets**.', 'Paste in the box and tap **Read the cells**.', 'If the app asks **Who is this?**, choose the resident for each name.', 'Tap **Put into** the month.'] },
+        'The first column must have the same row names as **Posts and rules**, such as JROD 1, JROD 2 and SROD. Paste the OPU calendar the same way. It replaces those rows on the days the sheet covers, and **Undo** on the month page puts them back. The posts of the month are not read from the sheet: set them under **Posts this month**.',
+        { h: 'Make the Work Schedule form' }, { steps: ['Tap **Month**, then **Work Schedule form**.', 'Check each row: 24 on a duty day, 8 on a working day, X on a free weekend or holiday.', 'Tap a cell to change it, for example to **Other activities** for a bootcamp day, or to type a leave code.', 'Tap **Copy for Google Sheets**, click the first number cell of the residents in the hospital sheet, and paste.'] },
+        { note: 'The form has residents only. Consultants stay in the hospital sheet. Changes made here are kept with the draft and are never shown to residents.' },
+        { h: 'Not ready yet' }, 'Activities with a list of who attends, the count carried over from last month, and the check that juniors have at least as many duties as seniors.'
+      ]
+    },
+    {
       id: 'roster', title: 'Keep the roster and leaves right', summary: 'Year levels, chief resident and days off',
       body: [
         'This part is for people who can edit.',
         { h: 'Update a resident' }, { steps: ['Tap **Roster**, then the resident’s name.', 'Check the year level and the dates they are in the program.', 'Tap **Save**.'] },
+        { h: 'Add several residents at once' }, 'On **Roster**, open **Add several residents at once**, type or paste one name on each line, then tap **Add to the roster**.',
         'Set the **Chief resident from** and **until** dates for the chief resident, who is left out of the duty pool for those months.',
         { h: 'Enter a leave or day-off request' }, { steps: ['On the resident’s page, scroll to **Leave and day-off requests**.', 'Choose the dates and the type, then tap **Add**.'] },
         { note: 'Keep the note short. Do not write a colleague’s health or private reasons there, because everyone who can edit sees the notes, and they are saved in backups.' }
@@ -71,10 +91,6 @@ window.HOWTO = {
       tour: [
         { quick: true, at: '#/about', target: '#bk-export', title: 'Keep a backup', text: 'Saves a copy of what is on this device. It has colleagues’ details, so keep the file private.' }
       ]
-    },
-    {
-      id: 'soon', title: 'What is not ready yet', summary: 'Assigning duties, checking and printing',
-      body: ['You cannot assign duties yet. The duty grid, the checks for spacing and fair share, and the printable and calendar versions will be added once the posts, shifts and rules are confirmed.', '**Posts and rules** in the menu lists what is settled and what is still waiting.']
     }
   ]
 };

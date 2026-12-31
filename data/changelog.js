@@ -4,6 +4,18 @@
    then bump APP_META.version, VERSION in sw.js, and "Latest version" in the footer / README. */
 window.APP_CHANGELOG = [
   {
+    version: '1.11.0',
+    date: '2027-01-01',
+    title: 'My duties, paste from Google Sheets, Work Schedule form',
+    items: [
+      { type: 'feature', text: 'My duties on Home: choose your name once and see your next duties, who is on with you and your post this month.', href: '#/' },
+      { type: 'feature', text: 'Paste from Google Sheets: copy the calendar made in Google Sheets and paste it in. The app matches the names to the roster and fills the month.', href: '#/month' },
+      { type: 'feature', text: 'Work Schedule form: the hospital form worked out from the duties, leaves and holidays (24, 8, X), with working days. Tap a cell to change it, then copy it for Google Sheets or print it.', href: '#/month' },
+      { type: 'feature', text: 'Roster: add several residents at once, one name on each line.', href: '#/roster' },
+      { type: 'update', text: 'How to Use has new topics for these, and no longer says that duties cannot be assigned.', href: '#/how-to-use' }
+    ]
+  },
+  {
     version: '1.10.0',
     date: '2026-12-31',
     title: 'Rules rebuilt around the real calendars',

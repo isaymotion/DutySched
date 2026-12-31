@@ -525,3 +525,27 @@ button.dcell{cursor:pointer}button.dcell:hover{background:color-mix(in srgb,var(
   .dcell{min-width:0;min-height:0;padding:0;font-size:6.5pt;gap:0}.dn{max-width:none;color:#000!important}.dopen,.dn>span{display:none}.dgrid tbody th .muted{font-size:5.5pt}
   .dwho,.dtally{break-inside:avoid}.dtally table{width:auto}
 }
+
+/* 1.11.0: My duties, several residents at once, paste from Google Sheets, Work Schedule form */
+.mine{padding:16px 18px;margin:0 0 14px}.mine h2{margin:0 0 6px;font-size:1.1rem}.mine__who{margin:0 0 8px}.mine .list{margin:8px 0}.mine p{margin:8px 0}.mine select{max-width:100%}
+.mine__today{padding:10px 12px;border-radius:var(--r-sm);background:color-mix(in srgb,var(--accent) 14%,var(--surface));font-weight:700}
+.mine .item.is-today{border-color:var(--accent)}.mine__more summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
+.bulk{padding:6px 16px;margin:0 0 18px}.bulk summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:700}.bulk[open]{padding-bottom:14px}
+.imp__steps{padding-left:22px;margin:0 0 14px}.imp__steps li{margin:0 0 6px}.imp__text{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.8rem;white-space:pre;overflow:auto}
+.imp__found{padding:16px 18px;margin:18px 0}.imp__found h2{margin-top:0}.imp__found select{max-width:100%}
+.flegend{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:.85rem;margin:0 0 12px}.flegend>span{display:inline-flex;align-items:center;gap:6px}.flegend .fc{width:auto;min-width:30px;min-height:24px;padding:0 6px;cursor:default}
+.dform td{padding:2px!important}.dform .fno{color:var(--ink-3);font-weight:600;margin-right:4px}.dform .ftotal{font-weight:700;padding:6px 10px!important}
+.fc{position:relative;display:flex;align-items:center;justify-content:center;width:100%;min-width:34px;min-height:40px;border:0;border-radius:6px;font:700 .8rem/1 var(--sans);color:var(--ink);background:transparent;cursor:pointer;font-variant-numeric:tabular-nums}
+.fc--24{background:#2f6fd6;color:#fff}.fc--16{background:#8a3fd1;color:#fff}.fc--8{background:#c9442f;color:#fff}.fc--a8{background:#f3d94a;color:#1b1b1b}.fc--oc{background:var(--tint)}.fc--lv{background:color-mix(in srgb,var(--accent) 22%,var(--surface))}.fc--x,.fc--none{color:var(--ink-3);font-weight:500}
+.fc.is-set::after{content:'';position:absolute;top:3px;right:3px;width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.85}
+.fc:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.fname-short{display:none}.dform{scroll-padding-left:150px}
+@media (max-width:720px){.dform .fname-full{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}.dform .fname-short{display:inline}.dform tr>th:first-child{min-width:0;max-width:128px;overflow:hidden;text-overflow:ellipsis;padding:6px 8px}.dform{scroll-padding-left:132px}}
+.fcode{display:flex;gap:10px;align-items:flex-end;padding-top:6px}.fcode .field{flex:1;margin:0}
+@media print{
+  .page--form .fhide,.page--form .crumb,.page--form .month__nav{display:none!important}.page--form{max-width:none;padding:0;background:#fff!important}.page--form h1{font-size:13pt;margin:0 0 2mm}
+  .dform .fname-full{position:static!important;width:auto!important;height:auto!important;clip:auto!important}.dform .fname-short{display:none!important}.dform tr>th:first-child{max-width:none!important}
+  .flegend{font-size:7pt;margin:0 0 2mm}.flegend .fc{min-width:14pt;min-height:10pt}
+  .dform td{padding:0!important}.fc{min-width:0;min-height:11pt;border-radius:0;font-size:6.5pt;-webkit-print-color-adjust:exact;print-color-adjust:exact}.fc.is-set::after{display:none}
+  .fc--x,.fc--none,.fc--oc,.fc--lv{background:#fff;color:#000}
+}
