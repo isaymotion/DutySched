@@ -912,7 +912,7 @@
       dutyTop(g, ym) + '<h2 class="dcal-h">' + esc(t('duty.calH')) + '</h2>' +
       '<div class="cal" role="list" aria-label="' + esc(monthLabel(ym)) + '"><div class="cal__head" aria-hidden="true">' + WD.map(function (w) { return '<span>' + w + '</span>'; }).join('') + '</div><div class="cal__grid">' + cells + '</div></div>' +
       '<p class="legend muted"><span class="lg lg--weekend"></span>' + esc(t('month.lgWeekend')) + ' <span class="lg lg--hol"></span>' + esc(t('month.lgHol')) + ' <span class="cal__off">' + esc(t('month.lgName')) + '</span> ' + esc(t('month.lgOff')) + '</p>' +
-      (g ? tallyTable(g, ym) + whoTable(g, ym) + shareBox(g, ym) : '') + '<div class="month__cols"><section><h2>' + esc(tf('month.poolTitle', { n: pool.length })) + '</h2>' +
+      (g ? calendarBox(g, ym) + postsBox(g, ym) + tallyTable(g, ym) + whoTable(g, ym) + shareBox(g, ym) : '') + '<div class="month__cols"><section><h2>' + esc(tf('month.poolTitle', { n: pool.length })) + '</h2>' +
         (chief.length ? '<p class="muted">' + esc(tf('month.chiefLine', { name: chief.map(displayName).join(', ') })) + '</p>' : '') +
         '<div class="list">' + pool.map(function (r) { return '<a class="item" href="#/resident/' + encodeURIComponent(r.id) + '"><span class="item__main"><strong>' + esc(r.name) + '</strong><span class="muted">' + esc(yearName(r.year)) + '</span></span>' + statusPill(r, ym) + '</a>'; }).join('') + '</div></section>' +
       '<section><h2>' + esc(t('month.offTitle')) + '</h2>' +
@@ -947,14 +947,23 @@
      duty  {'YYYY-MM': {a: {'<slot id>|<YYYY-MM-DD>': [resident id, ...]}, pub: {at: iso, sum} | null}}     drafts, for people who can edit
      pubs  {'YYYY-MM': the published month document}                                                     what residents read
      Rules only ever warn. They never stop an assignment: the chief resident decides. */
-  var DTYPES = ['night', 'day', '24h'];
+  var DTYPES = ['night', 'day', '24h'], DGROUPS = ['duty', 'opu'];
+  /* 1.10.0, from the assistant chief resident's January 2027 sheets: three duty rows a day (different hours on weekends and holidays),
+     an OPU calendar on set weekdays, and posts that last a month. A row: {…, group: 'duty'|'opu', startOff, endOff, days: [weekday numbers, empty = every weekday]}.
+     rules.posts [{id, name}]. Who has a post is kept with the month's cells: 'p-<post id>|YYYY-MM-01' whole month, 'p-<post id>~a|…-01' 1st to 15th, 'p-<post id>~b|…-16' 16th to the end. */
+  var DEF_POSTS = ['Admitting/ACIU', 'FW/Inf/CCU', 'MW/GND/Isol', 'OPU', 'ER/Triage', 'Neuro Referrals', 'Medical Ward/CL/Ward Senior', 'Addiction Referrals/OPU', 'CL/OPU', 'Child/OPU', 'Geria/OPU', 'PMH/SCP/LP/OPU', 'Thursday first call: Admitting', 'Thursday first call: OPU'];
+  function slug(v) { return String(v).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 36); }
+  function cleanPosts(l) { var seen = {}; return (Array.isArray(l) ? l : DEF_POSTS).map(function (p) { var n = str(typeof p === 'string' ? p : p && p.name, 60).trim(); return { id: slug(n), name: n }; }).filter(function (p) { if (!p.id || seen[p.id]) return false; seen[p.id] = 1; return true; }); }
   function defaultRules() {   // starting values only: every one can be changed on #/rules, and the app says so until they are confirmed
-    return { confirmed: '', minGap: 2, maxNights: 0, slots: (HOSP.posts || []).map(function (p) { return { id: 's-' + p.code.toLowerCase(), post: p.code, type: 'night', start: '17:00', end: '08:00', need: 1, needOff: 1, years: (HOSP.yearLevels || [1, 2, 3]).slice() }; }) };
+    function duty(id, post, need, years) { return { id: id, post: post, group: 'duty', type: 'night', start: '17:00', end: '08:00', startOff: '08:00', endOff: '08:00', need: need, needOff: 1, years: years, days: [] }; }
+    function opu(id, post, years) { return { id: id, post: post, group: 'opu', type: 'day', start: '08:00', end: '17:00', startOff: '08:00', endOff: '17:00', need: 1, needOff: 0, years: years, days: [1, 2, 3, 5] }; }
+    return { confirmed: '', minGap: 2, maxNights: 0, posts: cleanPosts(null), slots: [duty('s-jrod1', 'JROD 1', 1, [1, 2]), duty('s-jrod2', 'JROD 2', 0, [1, 2]), duty('s-srod', 'SROD', 1, [2, 3]),
+      opu('s-opu-sr', 'Senior Screener', [2, 3]), opu('s-opu-jr', 'Junior Screener', [1, 2, 3]), opu('s-opu-tc', 'Teleconsult', [1, 2, 3])] };
   }
   function int0(v, d, max) { v = parseInt(v, 10); return isNaN(v) || v < 0 ? d : Math.min(v, max); }
   function hm(v, d) { return /^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? v : d; }
-  function cleanSlot(s) { return { id: str(s.id, 40), post: str(s.post, 40), type: DTYPES.indexOf(s.type) > -1 ? s.type : 'night', start: hm(s.start, '17:00'), end: hm(s.end, '08:00'), need: int0(s.need, 1, 20), needOff: int0(s.needOff, 1, 20), years: (Array.isArray(s.years) ? s.years : []).map(Number).filter(Boolean).sort() }; }
-  function cleanRules(r) { return r && typeof r === 'object' && Array.isArray(r.slots) ? { confirmed: str(r.confirmed, 30), minGap: int0(r.minGap, 2, 14), maxNights: int0(r.maxNights, 0, 31), slots: list0(r.slots).map(cleanSlot).filter(function (s) { return s.id && s.post; }) } : null; }
+  function cleanSlot(s) { var a = hm(s.start, '17:00'), b = hm(s.end, '08:00'); return { id: str(s.id, 40), post: str(s.post, 40).trim(), group: DGROUPS.indexOf(s.group) > -1 ? s.group : 'duty', type: DTYPES.indexOf(s.type) > -1 ? s.type : 'night', start: a, end: b, startOff: hm(s.startOff, a), endOff: hm(s.endOff, b), need: int0(s.need, 1, 20), needOff: int0(s.needOff, 1, 20), years: (Array.isArray(s.years) ? s.years : []).map(Number).filter(Boolean).sort(), days: (Array.isArray(s.days) ? s.days : []).map(Number).filter(function (d) { return d >= 1 && d <= 5; }).sort() }; }
+  function cleanRules(r) { return r && typeof r === 'object' && Array.isArray(r.slots) ? { confirmed: str(r.confirmed, 30), minGap: int0(r.minGap, 2, 14), maxNights: int0(r.maxNights, 0, 31), posts: cleanPosts(Array.isArray(r.posts) ? r.posts : null), slots: list0(r.slots).map(cleanSlot).filter(function (s) { return s.id && s.post; }) } : null; }
   function cleanMonth(m) {
     var a = {}, src = (m && m.a) || {}, p = m && m.pub;
     Object.keys(src).sort().forEach(function (k) { var v = Array.isArray(src[k]) ? src[k].filter(function (x) { return typeof x === 'string' && x; }) : []; if (v.length && /\|\d{4}-\d{2}-\d{2}$/.test(k)) a[k] = v; });
@@ -968,11 +977,16 @@
   function cellAt(sid, iso) { return dutyMonth(iso.slice(0, 7)).a[cellKey(sid, iso)] || []; }
   function isNight(s) { return s.type !== 'day'; }   // a 24-hour duty also covers the night
   function isOffDay(iso) { var w = new Date(iso + 'T00:00:00').getDay(); return w === 0 || w === 6 || holidaysOn(iso).length > 0; }
-  function needOn(s, iso) { return isOffDay(iso) ? s.needOff : s.need; }
+  function needOn(s, iso) { if (isOffDay(iso)) return s.needOff; return s.days.length && s.days.indexOf(new Date(iso + 'T00:00:00').getDay()) < 0 ? 0 : s.need; }
+  function slotTimes(s, iso) { return isOffDay(iso) ? { start: s.startOff, end: s.endOff } : { start: s.start, end: s.end }; }
+  function timesText(s) { var a = s.start + '–' + s.end, b = s.startOff + '–' + s.endOff; return a === b || !s.needOff ? a : a + ' · ' + t('duty.offDays') + ' ' + b; }
+  function isPostKey(k) { return k.slice(0, 2) === 'p-'; }
+  function postKey(pid, part, ym) { return 'p-' + pid + (part ? '~' + part : '') + '|' + ym + '-' + (part === 'b' ? '16' : '01'); }
+  var PARTS = ['', 'a', 'b'];
   function addDays(iso, n) { var d = new Date(iso + 'T00:00:00'); d.setDate(d.getDate() + n); return isoDate(d); }
   function dayGap(a, b) { return Math.round((new Date(b + 'T00:00:00') - new Date(a + 'T00:00:00')) / 864e5); }
   function monthDays(ym) { var o = []; for (var d = 1; d <= daysIn(ym); d++) o.push(ym + '-' + pad2(d)); return o; }
-  function slotName(s) { return s.post + (s.type === 'night' ? '' : ' ' + t('duty.t.' + s.type)); }
+  function slotName(s) { return s.post; }
   function nameOf(id) { var r = resident(id); return r ? displayName(r) : t('duty.gone'); }
 
   /* Everything the checks need for one month, read once. The months before and after count too, so 31 December and 1 January are seen as neighbours. */
@@ -995,7 +1009,7 @@
     if (!out.length && isNight(s) && unavailOn(addDays(iso, 1)).some(function (u) { return u.rid === id; })) out.push(t('duty.w.awayNext'));
     if (s.years.length && s.years.indexOf(+r.year) < 0) out.push(tf('duty.w.year', { year: yearName(r.year).toLowerCase(), post: s.post }));
     (c.by[id] || []).forEach(function (d) {
-      if (d.iso === iso && d.slot.id !== s.id) out.push(tf('duty.w.same', { post: d.slot.post }));
+      if (d.iso === iso && d.slot.id !== s.id && d.slot.group === s.group) out.push(tf('duty.w.same', { post: d.slot.post }));
       if (!isNight(d.slot)) return;
       if (d.iso.slice(0, 7) === c.ym && !(d.iso === iso && d.slot.id === s.id)) nights++;
       if (isNight(s) && d.iso !== iso) { var g = Math.abs(dayGap(d.iso, iso)); if (!near || g < near) near = g; }
@@ -1014,14 +1028,15 @@
   }
   function dutyFill(c) {
     var need = 0, got = 0;
-    monthDays(c.ym).forEach(function (d) { c.slots.forEach(function (s) { var n = c.off[d] ? s.needOff : s.need; need += n; got += Math.min(n, (c.m.a[cellKey(s.id, d)] || []).length); }); });
+    monthDays(c.ym).forEach(function (d) { c.slots.forEach(function (s) { var n = needOn(s, d); need += n; got += Math.min(n, (c.m.a[cellKey(s.id, d)] || []).length); }); });
     return { need: need, got: got };
   }
   function tallyRows(ids, list) {   // list: [{id, slot, iso}]
-    var T = {}; ids.forEach(function (id) { T[id] = { id: id, all: 0, night: 0, wknd: 0, hol: 0, aciu: 0 }; });
+    var T = {}; ids.forEach(function (id) { T[id] = { id: id, all: 0, wknd: 0, hol: 0, opu: 0 }; });
     list.forEach(function (x) {
       var r = T[x.id]; if (!r) return; var w = new Date(x.iso + 'T00:00:00').getDay();
-      r.all++; if (isNight(x.slot)) r.night++; if (w === 0 || w === 6) r.wknd++; if (holidaysOn(x.iso).length) r.hol++; if (/^ACIU/i.test(x.slot.post)) r.aciu++;
+      if (x.slot.group === 'opu') { r.opu++; return; }
+      r.all++; if (w === 0 || w === 6) r.wknd++; if (holidaysOn(x.iso).length) r.hol++;
     });
     return ids.map(function (id) { return T[id]; });
   }
@@ -1031,27 +1046,31 @@
     if (canEdit()) {
       var c = dutyCtx(ym), bad = {}, iss = dutyIssues(c);
       iss.forEach(function (x) { bad[cellKey(x.slot.id, x.iso) + '|' + x.id] = x.w; });
-      return { edit: true, ctx: c, slots: c.slots, a: c.m.a, bad: bad, issues: iss, name: nameOf, need: function (s, d) { return c.off[d] ? s.needOff : s.need; } };
+      return { edit: true, ctx: c, slots: c.slots, a: c.m.a, bad: bad, issues: iss, name: nameOf, need: needOn, posts: c.rules.posts };
     }
     var doc = (store.get('pubs', null) || {})[ym]; if (!doc) return null;
     var a = {}, n = {};
     list0(doc.people).forEach(function (p) { n[p.key] = str(p.short || p.name, 60); });
-    list0(doc.shifts).forEach(function (x) { if (Array.isArray(x.who)) a[cellKey(x.slot, x.date)] = x.who; });
-    return { edit: false, doc: doc, slots: list0(doc.slots).map(cleanSlot), a: a, bad: {}, issues: [], name: function (id) { return n[id] || '?'; }, need: function () { return 0; } };
+    var posts = [], pseen = {};
+    list0(doc.shifts).forEach(function (x) { if (!Array.isArray(x.who)) return; a[cellKey(x.slot, x.date)] = x.who; if (x.type === 'post') { var pid = String(x.slot).slice(2).split('~')[0]; if (!pseen[pid]) { pseen[pid] = 1; posts.push({ id: pid, name: str(x.post, 60) }); } } });
+    return { edit: false, doc: doc, posts: posts, slots: list0(doc.slots).map(cleanSlot), a: a, bad: {}, issues: [], name: function (id) { return n[id] || '?'; }, need: function () { return 0; } };
   }
   function cellHTML(g, s, d, chip) {
     var who = g.a[cellKey(s.id, d)] || [], need = g.need(s, d), warned = false;
     var names = who.map(function (id) { var w = g.bad[cellKey(s.id, d) + '|' + id]; if (w) warned = true; return '<span class="dn' + (w ? ' is-warn' : '') + '">' + (w ? '<span aria-hidden="true">! </span>' : '') + esc(g.name(id)) + '</span>'; }).join('');
     var open = Math.max(0, need - who.length), label = slotName(s) + ', ' + shortDate(d) + ': ' + (who.length ? who.map(g.name).join(', ') : t('duty.nobody')) + (warned ? '. ' + t('duty.hasWarn') : '') + (open ? '. ' + tf('duty.openN', { n: open }) : '');
+    if (chip && !need && !who.length && s.group === 'opu') return '';
     var inner = (chip ? '<span class="dslot">' + esc(slotName(s)) + '</span>' : '') + names + (open ? '<span class="dopen" aria-hidden="true">' + (g.edit ? '+' : '–') + (open > 1 ? open : '') + '</span>' : '');
     if (!g.edit) return chip ? (who.length ? '<span class="dcell">' + inner + '</span>' : '') : '<span class="dcell">' + inner + '</span>';
     return '<button type="button" class="dcell' + (open ? ' is-open' : '') + (warned ? ' is-warn' : '') + (!need && !who.length ? ' is-none' : '') + '" data-duty="' + esc(cellKey(s.id, d)) + '" aria-label="' + esc(label) + '">' + (inner || '<span aria-hidden="true">·</span>') + '</button>';
   }
-  function gridTable(g, ym) {
-    var days = monthDays(ym);
-    return '<div class="dgrid table-wrap" id="dgrid" tabindex="0" role="region" aria-label="' + esc(tf('duty.gridOf', { month: monthLabel(ym) })) + '"><table><thead><tr><th scope="col">' + esc(t('rules.post')) + '</th>' +
+  function gridTable(g, ym, group) {
+    var days = monthDays(ym), slots = g.slots.filter(function (s) { return s.group === group; });
+    if (!slots.length) return '';
+    if (group === 'opu') days = days.filter(function (d) { return !isOffDay(d) || slots.some(function (s) { return (g.a[cellKey(s.id, d)] || []).length; }); });
+    return (group === 'opu' ? '<h2 class="dgrid-h">' + esc(t('duty.g.opu')) + '</h2>' : '') + '<div class="dgrid table-wrap"' + (group === 'duty' ? ' id="dgrid"' : '') + ' tabindex="0" role="region" aria-label="' + esc(t('duty.g.' + group) + ', ' + monthLabel(ym)) + '"><table><thead><tr><th scope="col">' + esc(t('duty.wkDuty')) + '</th>' +
       days.map(function (d) { var o = isOffDay(d), h = holidaysOn(d)[0]; return '<th scope="col" class="' + (h ? 'is-holiday' : o ? 'is-weekend' : '') + '"' + (h ? ' title="' + esc(h.name) + '"' : '') + '><span>' + WD[new Date(d + 'T00:00:00').getDay()] + '</span> ' + (+d.slice(8)) + '</th>'; }).join('') + '</tr></thead><tbody>' +
-      g.slots.map(function (s) { return '<tr><th scope="row"><strong>' + esc(slotName(s)) + '</strong><span class="muted">' + esc(s.start + '–' + s.end) + '</span></th>' + days.map(function (d) { return '<td class="' + (isOffDay(d) ? 'is-off' : '') + '">' + cellHTML(g, s, d) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>';
+      slots.map(function (s) { return '<tr><th scope="row"><strong>' + esc(slotName(s)) + '</strong><span class="muted">' + esc(timesText(s)) + '</span></th>' + days.map(function (d) { return '<td class="' + (isOffDay(d) ? 'is-off' : '') + '">' + cellHTML(g, s, d) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>';
   }
   function tallyTable(g, ym) {
     var sl = {}, list = [], ids; g.slots.forEach(function (s) { sl[s.id] = s; });
@@ -1059,19 +1078,19 @@
     if (g.edit) ids = poolFor(ym).sort(byYearThenName).map(function (r) { return r.id; });
     else { var seen = {}; list.forEach(function (x) { seen[x.id] = 1; }); ids = Object.keys(seen).sort(function (a, b) { return g.name(a).localeCompare(g.name(b)); }); }
     if (!ids.length) return '';
-    return '<h2>' + esc(t('duty.tally')) + '</h2><p class="muted">' + esc(t('duty.tallyText')) + '</p><div class="table-wrap dtally"><table><thead><tr>' + ['name', 'all', 'night', 'wknd', 'hol', 'aciu'].map(function (k) { return '<th scope="col">' + esc(t('duty.c.' + k)) + '</th>'; }).join('') + '</tr></thead><tbody>' +
-      tallyRows(ids, list).map(function (r) { return '<tr><th scope="row">' + esc(g.name(r.id)) + '</th>' + ['all', 'night', 'wknd', 'hol', 'aciu'].map(function (k) { return '<td>' + r[k] + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>';
+    return '<h2>' + esc(t('duty.tally')) + '</h2><p class="muted">' + esc(t('duty.tallyText')) + '</p><div class="table-wrap dtally"><table><thead><tr>' + ['name', 'all', 'wknd', 'hol', 'opu'].map(function (k) { return '<th scope="col">' + esc(t('duty.c.' + k)) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      tallyRows(ids, list).map(function (r) { return '<tr><th scope="row">' + esc(g.name(r.id)) + '</th>' + ['all', 'wknd', 'hol', 'opu'].map(function (k) { return '<td>' + r[k] + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>';
   }
   /* The part of the month page above the calendar. */
   function dutyTop(g, ym) {
     if (!g) return '<div class="callout callout--wait"><p class="callout__title">' + esc(t('duty.notYetH')) + '</p>' + esc(t('duty.notYet')) + '</div>';
-    if (!g.edit) return '<p class="muted">' + esc(tf('duty.pubOn', { when: fmtWhen(g.doc.published) })) + '</p>' + (g.doc.note ? '<div class="callout">' + esc(g.doc.note) + '</div>' : '') + gridTable(g, ym);
+    if (!g.edit) return '<p class="muted">' + esc(tf('duty.pubOn', { when: fmtWhen(g.doc.published) })) + '</p>' + (g.doc.note ? '<div class="callout">' + esc(g.doc.note) + '</div>' : '') + gridTable(g, ym, 'duty') + gridTable(g, ym, 'opu');
     if (!roster().length) return '<div class="callout callout--wait"><p class="callout__title">' + esc(t('roster.emptyTitle')) + '</p><a href="#/roster">' + esc(t('nav.roster')) + '</a></div>';
     var f = dutyFill(g.ctx), pub = g.ctx.m.pub, changed = pub && pub.sum !== pubSum(ym), c = cst();
     return (g.ctx.rules.confirmed ? '' : '<div class="callout callout--wait"><p class="callout__title">' + esc(t('duty.draftRulesH')) + '</p>' + esc(t('duty.draftRules')) + ' <a href="#/rules">' + esc(t('duty.openRules')) + '</a></div>') +
       (isSynced() && c.planErr ? '<div class="callout callout--caution"><p class="callout__title">' + esc(t('duty.planErrH')) + '</p>' + esc(t('duty.planErr')) + '</div>' : '') +
       '<p class="dstat"><strong>' + esc(tf('duty.filled', { got: f.got, need: f.need })) + '</strong> · ' + esc(tf(g.issues.length === 1 ? 'duty.warn1' : 'duty.warnN', { n: g.issues.length })) + '</p>' + draftBar(g, ym, f) +
-      gridTable(g, ym) +
+      gridTable(g, ym, 'duty') + gridTable(g, ym, 'opu') +
       (g.issues.length ? '<details class="dissues" id="dissues"><summary>' + esc(tf(g.issues.length === 1 ? 'duty.warn1' : 'duty.warnN', { n: g.issues.length })) + '</summary><div class="list">' + g.issues.map(function (x) { return '<button type="button" class="item" data-duty="' + esc(cellKey(x.slot.id, x.iso)) + '"><span class="item__main"><strong>' + esc(shortDate(x.iso) + ' · ' + slotName(x.slot) + ' · ' + nameOf(x.id)) + '</strong><span class="muted">' + esc(x.w.join(' ')) + '</span></span></button>'; }).join('') + '</div></details>' : '') +
       '<div class="form__acts dpub">' + (isSynced() ? '<button type="button" class="btn btn--solid" id="d-pub"' + (c.planErr ? ' disabled' : '') + '>' + esc(tf(pub ? 'duty.pubAgain' : 'duty.publish', { month: monthLabel(ym) })) + '</button>' + (pub ? '<button type="button" class="btn" id="d-unpub">' + esc(t('duty.unpublish')) + '</button>' : '') + '<span class="muted">' + esc(pub ? tf(changed ? 'duty.pubOld' : 'duty.pubOn', { when: fmtWhen(pub.at) }) : t('duty.pubNo')) + '</span>'
         : '<span class="muted">' + esc(t('duty.pubNeed')) + ' <a href="#/sync">' + esc(t('nav.sync')) + '</a></span>') + '<p class="form__status" role="status" id="d-status"></p></div>';
@@ -1083,7 +1102,12 @@
     monthDays(ym).forEach(function (d) { c.slots.forEach(function (s) {
       var who = (c.m.a[cellKey(s.id, d)] || []).filter(resident); if (!who.length) return;
       who.forEach(function (id) { used[id] = 1; });
-      shifts.push({ date: d, slot: s.id, post: s.post, type: s.type, start: s.start, end: s.end, who: who });
+      var tm = slotTimes(s, d); shifts.push({ date: d, slot: s.id, post: s.post, type: s.type, start: tm.start, end: tm.end, who: who });
+    }); });
+    c.rules.posts.forEach(function (p) { PARTS.forEach(function (part) {
+      var k = postKey(p.id, part, ym), who = (c.m.a[k] || []).filter(resident); if (!who.length) return;
+      who.forEach(function (id) { used[id] = 1; });
+      shifts.push({ date: k.split('|')[1], slot: k.split('|')[0], post: p.name, type: 'post', start: '', end: '', who: who });
     }); });
     return { v: 1, month: ym, note: '', slots: c.slots, shifts: shifts, people: roster().filter(function (r) { return used[r.id]; }).map(function (r) { return { key: r.id, name: r.name, short: displayName(r), year: +r.year || 1 }; }) };
   }
@@ -1093,22 +1117,22 @@
   var draftUndo = null;   // {ym, a}: the month as it was before the last auto-draft or clear; gone after a reload
   function autoPlan(ym, byDate) {   // one attempt; nothing is saved
     var c = dutyCtx(ym), pool = shuffle(poolFor(ym)), jobs = [], mine = [], n = {}, added = 0, left = 0, lo = [99, 99], hi = [0, 0];
-    pool.forEach(function (r) { n[r.id] = { all: 0, off: 0, post: {} }; });
-    function count(id, s, d) { var x = n[id]; if (!x) return; x.all++; if (c.off[d]) x.off++; x.post[s.post] = (x.post[s.post] || 0) + 1; }
+    pool.forEach(function (r) { n[r.id] = { all: 0, off: 0, opu: 0, post: {} }; });
+    function count(id, s, d) { var x = n[id]; if (!x) return; if (s.group === 'opu') { x.opu++; x.post[s.post] = (x.post[s.post] || 0) + 1; return; } x.all++; if (c.off[d]) x.off++; x.post[s.post] = (x.post[s.post] || 0) + 1; }
     Object.keys(c.by).forEach(function (id) { c.by[id].forEach(function (x) { if (x.iso.slice(0, 7) === ym) count(id, x.slot, x.iso); }); });
-    monthDays(ym).forEach(function (d) { c.slots.forEach(function (s) { for (var i = (c.m.a[cellKey(s.id, d)] || []).length, need = c.off[d] ? s.needOff : s.need; i < need; i++) jobs.push({ s: s, d: d, off: c.off[d] ? 1 : 0, lim: s.years.length || 99 }); }); });
+    monthDays(ym).forEach(function (d) { c.slots.forEach(function (s) { for (var i = (c.m.a[cellKey(s.id, d)] || []).length, need = needOn(s, d); i < need; i++) jobs.push({ s: s, d: d, off: c.off[d] ? 1 : 0, lim: s.years.length || 99 }); }); });
     // either day by day, or weekends and holidays first; within a day, the rows fewer year levels can take come first
     jobs.sort(function (a, b) { return (byDate ? 0 : b.off - a.off) || (a.d < b.d ? -1 : a.d > b.d ? 1 : 0) || (a.lim - b.lim); });
     jobs.forEach(function (j) {
       var key = cellKey(j.s.id, j.d), on = c.m.a[key] || (c.m.a[key] = []), best = null, bs = null;
       pool.forEach(function (r) {
         if (on.indexOf(r.id) > -1 || dutyWarn(c, r.id, j.s, j.d).length) return;
-        var near = 99; (c.by[r.id] || []).forEach(function (x) { near = Math.min(near, Math.abs(dayGap(x.iso, j.d))); });
-        var sc = [j.off ? n[r.id].off : 0, n[r.id].all, n[r.id].post[j.s.post] || 0, -near];
+        var near = 99; (c.by[r.id] || []).forEach(function (x) { if (x.slot.group === j.s.group) near = Math.min(near, Math.abs(dayGap(x.iso, j.d))); });
+        var sc = j.s.group === 'opu' ? [n[r.id].opu, n[r.id].post[j.s.post] || 0, -near, 0] : [j.off ? n[r.id].off : 0, n[r.id].all, n[r.id].post[j.s.post] || 0, -near];
         for (var i = 0; i < sc.length; i++) { if (!bs || sc[i] < bs[i]) { best = r; bs = sc; return; } if (sc[i] > bs[i]) return; }
       });
       if (!best) { left++; if (!on.length) delete c.m.a[key]; return; }
-      on.push(best.id); (c.by[best.id] = c.by[best.id] || []).push({ slot: j.s, iso: j.d }); count(best.id, j.s, j.d); added++; mine.push({ id: best.id, s: j.s, d: j.d });
+      on.push(best.id); (c.by[best.id] = c.by[best.id] || []).push({ slot: j.s, iso: j.d }); count(best.id, j.s, j.d); added++; if (j.s.group === 'duty') mine.push({ id: best.id, s: j.s, d: j.d });
     });
     // even out weekends and holidays: whoever has the most swaps one with a weekday duty of someone who has two fewer, when neither swap breaks a rule
     function drop(x) { var l = c.m.a[cellKey(x.s.id, x.d)], k = n[x.id]; l.splice(l.indexOf(x.id), 1); c.by[x.id] = c.by[x.id].filter(function (y) { return !(y.iso === x.d && y.slot.id === x.s.id); }); k.all--; if (c.off[x.d]) k.off--; k.post[x.s.post]--; }
@@ -1134,7 +1158,7 @@
     return { added: best.added, left: best.left };
   }
   function draftBar(g, ym, f) {
-    var any = Object.keys(g.a).length > 0;
+    var any = Object.keys(g.a).some(function (k) { return !isPostKey(k); });
     return '<div class="form__acts ddraft"><button type="button" class="btn btn--solid" id="d-auto"' + (f.got < f.need ? '' : ' disabled') + '>' + esc(t('duty.auto')) + '</button>' +
       (draftUndo && draftUndo.ym === ym ? '<button type="button" class="btn" id="d-undo">' + esc(t('duty.undo')) + '</button>' : '') +
       (any ? '<button type="button" class="btn" id="d-clear">' + esc(t('duty.clear')) + '</button>' : '') +
@@ -1155,16 +1179,45 @@
     else ids = Object.keys(seen).sort(function (a, b) { return g.name(a).localeCompare(g.name(b)); });
     return ids;
   }
-  function slotHours(s) { var a = s.start.split(':'), b = s.end.split(':'), m = (+b[0] * 60 + +b[1]) - (+a[0] * 60 + +a[1]); if (m <= 0 || s.type === '24h' && m < 1440) m += 1440; if (s.type === '24h') m = 1440; return Math.round(m / 6) / 10; }
+  function slotHours(s, d) { var tm = slotTimes(s, d), a = tm.start.split(':'), b = tm.end.split(':'), m = (+b[0] * 60 + +b[1]) - (+a[0] * 60 + +a[1]); if (m <= 0) m += 1440; if (s.type === '24h') m = 1440; return Math.round(m / 6) / 10; }
+  function abbr(post) { return post.split(/[\s/:]+/).filter(Boolean).map(function (w) { return /^\d+$/.test(w) ? w : w.charAt(0).toUpperCase(); }).join(''); }
+  /* Posts of the month: [{post, list: [{id, part}]}], only posts somebody has (editors see every post). */
+  function postRows(g, ym) {
+    return (g.posts || []).map(function (p) { var list = []; PARTS.forEach(function (part) { (g.a[postKey(p.id, part, ym)] || []).forEach(function (id) { list.push({ id: id, part: part }); }); }); return { post: p, list: list }; }).filter(function (x) { return g.edit || x.list.length; });
+  }
+  function partText(part, ym) { return part === 'a' ? '1–15' : part === 'b' ? '16–' + daysIn(ym) : ''; }
+  function postsBox(g, ym) {
+    var rows = postRows(g, ym); if (!rows.length) return '';
+    return '<section class="dposts"><h2>' + esc(t('duty.postsH')) + '</h2><p class="muted dposts-h">' + esc(t(g.edit ? 'duty.postsEdit' : 'duty.postsText')) + '</p><div class="dposts__list">' + rows.map(function (x) {
+      var names = x.list.map(function (e) { return esc(g.name(e.id)) + (e.part ? ' <span class="muted">(' + esc(partText(e.part, ym)) + ')</span>' : ''); }).join(', ') || '<span class="muted">–</span>';
+      return g.edit ? '<button type="button" class="item dpost' + (x.list.length ? '' : ' is-empty') + '" data-post="' + esc(x.post.id) + '"><span class="item__main"><strong>' + esc(x.post.name) + '</strong><span>' + names + '</span></span></button>' : '<div class="item dpost"><span class="item__main"><strong>' + esc(x.post.name) + '</strong><span>' + names + '</span></span></div>';
+    }).join('') + '</div></section>';
+  }
+  /* The month laid out like the sheet posted in the group chats: one block per week, Monday first, one line per duty row. */
+  function weekTable(g, ym, group) {
+    var slots = g.slots.filter(function (s) { return s.group === group; }), cols = group === 'opu' ? [1, 2, 3, 4, 5] : [1, 2, 3, 4, 5, 6, 0], first = new Date(ym + '-01T00:00:00'), weeks = [], out = '';
+    if (!slots.length || !slots.some(function (s) { return monthDays(ym).some(function (d) { return (g.a[cellKey(s.id, d)] || []).length; }); })) return '';
+    for (var d = 1 - ((first.getDay() + 6) % 7); d <= daysIn(ym); d += 7) weeks.push(d);
+    weeks.forEach(function (w0) {
+      var days = cols.map(function (c, i) { var n = w0 + (c === 0 ? 6 : c - 1); return n >= 1 && n <= daysIn(ym) ? ym + '-' + pad2(n) : ''; });
+      if (!days.some(Boolean)) return;
+      out += '<tr class="wk__dates"><th></th>' + days.map(function (d) { var h = d && holidaysOn(d)[0]; return '<th class="' + (d && isOffDay(d) ? 'is-off' : '') + '">' + (d ? +d.slice(8) + (h ? ' <span>' + esc(h.name) + '</span>' : '') : '') + '</th>'; }).join('') + '</tr>' +
+        slots.map(function (s) { return '<tr><th scope="row">' + esc(slotName(s)) + '</th>' + days.map(function (d) { return '<td class="' + (d && isOffDay(d) ? 'is-off' : '') + '">' + (d ? (g.a[cellKey(s.id, d)] || []).map(function (id) { return esc(g.name(id)); }).join('<br>') : '') + '</td>'; }).join('') + '</tr>'; }).join('');
+    });
+    var hrs = group === 'duty' && slots[0] ? ' · ' + timesText(slots[0]) : '';
+    return '<div class="wk table-wrap"><table><caption>' + esc(t('duty.g.' + group) + ', ' + monthLabel(ym) + hrs) + '</caption><thead><tr><th scope="col">' + esc(t('duty.wkDuty')) + '</th>' + cols.map(function (c) { return '<th scope="col">' + esc(t('duty.wd' + c)) + '</th>'; }).join('') + '</tr></thead><tbody>' + out + '</tbody></table></div>';
+  }
+  function calendarBox(g, ym) { var a = weekTable(g, ym, 'duty'), b = weekTable(g, ym, 'opu'); return a || b ? '<section class="dwk"><h2>' + esc(t('duty.wkH')) + '</h2><p class="muted dwk-h">' + esc(t('duty.wkText')) + '</p>' + a + b + '</section>' : ''; }
   function whoTable(g, ym) {
     var days = monthDays(ym), ids = gridPeople(g, ym), by = {};
-    if (!ids.length || !Object.keys(g.a).length) return '';
+    if (!ids.length || !gridShifts(g, ym).length) return '';
+    var codes = g.slots.map(function (s) { return abbr(s.post) + ' = ' + s.post; }).join(' · ');
     gridShifts(g, ym).forEach(function (x) { x.who.forEach(function (id) { var k = id + '|' + x.d; (by[k] = by[k] || []).push(x.s); }); });
-    return '<h2>' + esc(t('duty.whoH')) + '</h2><p class="muted dwho-h">' + esc(t('duty.whoText')) + '</p><div class="dwho table-wrap" tabindex="0" role="region" aria-label="' + esc(t('duty.whoH')) + '"><table><thead><tr><th scope="col">' + esc(t('duty.c.name')) + '</th>' +
+    return '<h2>' + esc(t('duty.whoH')) + '</h2><p class="muted dwho-h">' + esc(t('duty.whoText')) + ' ' + codes + '</p><div class="dwho table-wrap" tabindex="0" role="region" aria-label="' + esc(t('duty.whoH')) + '"><table><thead><tr><th scope="col">' + esc(t('duty.c.name')) + '</th>' +
       days.map(function (d) { var h = holidaysOn(d)[0]; return '<th scope="col" class="' + (h ? 'is-holiday' : isOffDay(d) ? 'is-weekend' : '') + '"><span>' + WD[new Date(d + 'T00:00:00').getDay()].slice(0, 2) + '</span>' + (+d.slice(8)) + '</th>'; }).join('') + '<th scope="col">' + esc(t('duty.c.all')) + '</th><th scope="col">' + esc(t('duty.c.hours')) + '</th></tr></thead><tbody>' +
       ids.map(function (id) {
         var n = 0, hrs = 0;
-        return '<tr><th scope="row">' + esc(g.name(id)) + '</th>' + days.map(function (d) { var l = by[id + '|' + d] || []; n += l.length; l.forEach(function (s) { hrs += slotHours(s); }); return '<td class="' + (isOffDay(d) ? 'is-off' : '') + (l.length ? ' is-on' : '') + '">' + esc(l.map(function (s) { return s.post; }).join(' ')) + '</td>'; }).join('') + '<td>' + n + '</td><td>' + Math.round(hrs) + '</td></tr>';
+        return '<tr><th scope="row">' + esc(g.name(id)) + '</th>' + days.map(function (d) { var l = by[id + '|' + d] || []; l.forEach(function (s) { if (s.group === 'duty') { n++; hrs += slotHours(s, d); } }); return '<td class="' + (isOffDay(d) ? 'is-off' : '') + (l.length ? ' is-on' : '') + '">' + esc(l.map(function (s) { return abbr(s.post); }).join(' ')) + '</td>'; }).join('') + '<td>' + n + '</td><td>' + Math.round(hrs) + '</td></tr>';
       }).join('') + '</tbody></table></div>';
   }
   function shareText(g, ym, who) {
@@ -1173,10 +1226,12 @@
     gridShifts(g, ym).forEach(function (x) {
       if (who && x.who.indexOf(who) < 0) return;
       if (x.d !== last) { flush(); last = x.d; }
-      line.push(who ? slotName(x.s) + ' ' + x.s.start + '–' + x.s.end : slotName(x.s) + ': ' + x.who.map(g.name).join(', '));
+      var tm = slotTimes(x.s, x.d); line.push(who ? slotName(x.s) + ' ' + tm.start + '–' + tm.end : slotName(x.s) + ': ' + x.who.map(g.name).join(', '));
     });
     flush();
     if (out.length === 1) out.push(t('duty.txtNone'));
+    var posts = postRows(g, ym).map(function (x) { var l = x.list.filter(function (e) { return !who || e.id === who; }); return l.length ? x.post.name + (who ? '' : ': ') + l.map(function (e) { return (who ? '' : g.name(e.id)) + (e.part ? ' (' + partText(e.part, ym) + ')' : ''); }).join(', ') : ''; }).filter(Boolean);
+    if (posts.length) out.push('*' + t('duty.postsH') + '*\n' + posts.join('\n'));
     return out.join(who ? '\n' : '\n\n');
   }
   function icsEsc(v) { return String(v).replace(/\\/g, '\\\\').replace(/[,;]/g, '\\$&').replace(/\r?\n/g, '\\n'); }
@@ -1188,8 +1243,8 @@
     var L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//isaymotion//DutySched//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:' + icsEsc(tf('duty.txtAll', { month: monthLabel(ym) }))], stamp = icsTime(today(), '08:00');
     gridShifts(g, ym).forEach(function (x) {
       if (who && x.who.indexOf(who) < 0) return;
-      var next = x.s.type === '24h' || x.s.end <= x.s.start ? 1 : 0;
-      L.push('BEGIN:VEVENT', 'UID:' + x.d + '-' + x.s.id + '-' + (who || 'all') + '@dutysched', 'DTSTAMP:' + stamp, 'DTSTART:' + icsTime(x.d, x.s.start), 'DTEND:' + icsTime(x.d, x.s.end, next),
+      var tm = slotTimes(x.s, x.d), next = x.s.type === '24h' || tm.end <= tm.start ? 1 : 0;
+      L.push('BEGIN:VEVENT', 'UID:' + x.d + '-' + x.s.id + '-' + (who || 'all') + '@dutysched', 'DTSTAMP:' + stamp, 'DTSTART:' + icsTime(x.d, tm.start), 'DTEND:' + icsTime(x.d, tm.end, next),
         'SUMMARY:' + icsEsc(tf('duty.icsSum', { post: slotName(x.s) }) + (who ? '' : ': ' + x.who.map(g.name).join(', '))), 'DESCRIPTION:' + icsEsc(x.who.map(g.name).join(', ')), 'END:VEVENT');
     });
     L.push('END:VCALENDAR');
@@ -1205,7 +1260,7 @@
   }
   function shareBox(g, ym) {
     var ids = gridPeople(g, ym);
-    if (!Object.keys(g.a).length) return '';
+    if (!gridShifts(g, ym).length) return '';
     if (ids.indexOf(shareWho) < 0) shareWho = '';
     return '<section class="dshare card"><h2>' + esc(t('duty.shareH')) + '</h2><p class="muted">' + esc(t(g.edit ? 'duty.shareDraft' : 'duty.shareText')) + '</p>' +
       '<label class="field"><span class="field__l">' + esc(t('duty.shareWho')) + '</span><select id="d-who"><option value="">' + esc(t('duty.everyone')) + '</option>' + ids.map(function (id) { return '<option value="' + esc(id) + '"' + (id === shareWho ? ' selected' : '') + '>' + esc(g.name(id)) + '</option>'; }).join('') + '</select></label>' +
@@ -1231,7 +1286,7 @@
       if (!dlg._order) { people.sort(function (a, b) { return (b.on - a.on) || ((a.w.length ? 1 : 0) - (b.w.length ? 1 : 0)) || (a.nights - b.nights) || (a.n - b.n) || a.r.name.localeCompare(b.r.name); }); dlg._order = people.map(function (x) { return x.r.id; }); }
       else people.sort(function (a, b) { return dlg._order.indexOf(a.r.id) - dlg._order.indexOf(b.r.id); });   // rows stay put while you tap
       var need = needOn(s, iso), h = holidaysOn(iso)[0];
-      dlg.innerHTML = '<div class="ddlg__head"><div><h2 id="ddlg-h">' + esc(slotName(s) + ' · ' + shortDate(iso)) + '</h2><p class="muted">' + esc(t('duty.t.' + s.type) + ', ' + s.start + '–' + s.end + ' · ' + tf('duty.needs', { got: on.length, need: need }) + (h ? ' · ' + h.name : '')) + '</p></div><button type="button" class="btn sheet__done" data-close>' + esc(t('duty.done')) + '</button></div><div class="ddlg__list">' +
+      dlg.innerHTML = '<div class="ddlg__head"><div><h2 id="ddlg-h">' + esc(slotName(s) + ' · ' + shortDate(iso)) + '</h2><p class="muted">' + esc(slotTimes(s, iso).start + '–' + slotTimes(s, iso).end + ' · ' + tf('duty.needs', { got: on.length, need: need }) + (h ? ' · ' + h.name : '')) + '</p></div><button type="button" class="btn sheet__done" data-close>' + esc(t('duty.done')) + '</button></div><div class="ddlg__list">' +
         people.map(function (x) { return '<button type="button" class="item" data-who="' + esc(x.r.id) + '" aria-pressed="' + x.on + '"><span class="dtick" aria-hidden="true">' + (x.on ? '✓' : '') + '</span><span class="item__main"><strong>' + esc(x.r.id && resident(x.r.id) ? displayName(x.r) : x.r.name) + '</strong><span class="muted">' + esc((x.r.year ? yearName(x.r.year) + ' · ' : '') + tf('duty.count', { n: x.n, nights: x.nights })) + '</span>' + (x.w.length ? '<span class="dw">' + esc(x.w.join(' ')) + '</span>' : '') + '</span></button>'; }).join('') + '</div>';
       dlg.querySelector('.ddlg__list').scrollTop = y;
       if (focus) { var f = Array.prototype.filter.call(dlg.querySelectorAll('[data-who]'), function (b) { return b.getAttribute('data-who') === focus; })[0]; if (f) f.focus(); }
@@ -1246,6 +1301,29 @@
     dlg.addEventListener('close', function () { if (dutyDlg === dlg) dutyDlg = null; dlg.remove(); var c = Array.prototype.filter.call(main.querySelectorAll('[data-duty]'), function (b) { return b.getAttribute('data-duty') === key && b.offsetParent; })[0]; if (c) c.focus({ preventScroll: true }); });
     paint(); if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
   }
+  function openPost(pid, ym) {   // tap a name to go round: whole month, 1st to 15th, 16th to the end, off
+    var p = rules().posts.filter(function (x) { return x.id === pid; })[0]; if (!p || !canEdit()) return;
+    closeDuty();
+    var dlg = dutyDlg = document.createElement('dialog'); dlg.className = 'ddlg'; dlg.setAttribute('aria-labelledby', 'ddlg-h'); document.body.appendChild(dlg);
+    function state(m, id) { for (var i = 0; i < PARTS.length; i++) if ((m.a[postKey(pid, PARTS[i], ym)] || []).indexOf(id) > -1) return i; return -1; }
+    function paint() {
+      var m = dutyMonth(ym), top = dlg.querySelector('.ddlg__list'), y = top ? top.scrollTop : 0, focus = document.activeElement && document.activeElement.getAttribute('data-pwho');
+      dlg.innerHTML = '<div class="ddlg__head"><div><h2 id="ddlg-h">' + esc(p.name + ' · ' + monthLabel(ym)) + '</h2><p class="muted">' + esc(t('duty.postTap')) + '</p></div><button type="button" class="btn sheet__done" data-close>' + esc(t('duty.done')) + '</button></div><div class="ddlg__list">' +
+        roster().filter(function (r) { return state(m, r.id) > -1 || monthStatus(r, ym) !== 'out'; }).sort(byYearThenName).map(function (r) { var st = state(m, r.id); return '<button type="button" class="item" data-pwho="' + esc(r.id) + '" aria-pressed="' + (st > -1) + '"><span class="dtick" aria-hidden="true">' + (st > -1 ? '✓' : '') + '</span><span class="item__main"><strong>' + esc(displayName(r)) + '</strong><span class="muted">' + esc(yearName(r.year) + (st > -1 ? ' · ' + (partText(PARTS[st], ym) || t('duty.postAll')) : '')) + '</span></span></button>'; }).join('') + '</div>';
+      dlg.querySelector('.ddlg__list').scrollTop = y;
+      if (focus) { var f = Array.prototype.filter.call(dlg.querySelectorAll('[data-pwho]'), function (b) { return b.getAttribute('data-pwho') === focus; })[0]; if (f) f.focus(); }
+    }
+    dlg.addEventListener('click', function (e) {
+      if (e.target === dlg || (e.target.closest && e.target.closest('[data-close]'))) { closeDuty(); return; }
+      var b = e.target.closest && e.target.closest('[data-pwho]'); if (!b) return;
+      var id = b.getAttribute('data-pwho'), m = dutyMonth(ym), st = state(m, id), k;
+      if (st > -1) { k = postKey(pid, PARTS[st], ym); m.a[k] = m.a[k].filter(function (x) { return x !== id; }); }
+      if (st + 1 < PARTS.length) { k = postKey(pid, PARTS[st + 1], ym); m.a[k] = (m.a[k] || []).concat([id]); }
+      saveMonth(ym, m); paint(); redrawMonth();
+    });
+    dlg.addEventListener('close', function () { if (dutyDlg === dlg) dutyDlg = null; dlg.remove(); });
+    paint(); if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
+  }
   function redrawMonth() {   // same page, same places
     if (parts()[0] !== 'month') return;
     var g = document.getElementById('dgrid'), x = g ? g.scrollLeft : 0, d = document.getElementById('dissues'), open = d && d.open;
@@ -1256,13 +1334,14 @@
   AFTER.month = function (ym) {
     if (!validMonth(ym)) ym = defaultMonth();
     function on(id, ev, fn) { var b = document.getElementById(id); if (b) b.addEventListener(ev, fn); }
+    Array.prototype.forEach.call(main.querySelectorAll('[data-post]'), function (b) { b.addEventListener('click', function () { openPost(b.getAttribute('data-post'), ym); }); });
     function after(msg, err) { redrawMonth(); say('d-astatus', msg, err); }
     on('d-auto', 'click', function () {
       var r = autoDraft(ym);
       after(r.added ? tf(r.left ? 'duty.autoSome' : 'duty.autoAll', { n: r.added, left: r.left }) : t('duty.autoNone'), !r.added);
     });
     on('d-undo', 'click', function () { if (!draftUndo || draftUndo.ym !== ym) return; var m = dutyMonth(ym); m.a = draftUndo.a; draftUndo = null; saveMonth(ym, m); after(t('duty.undone')); });
-    on('d-clear', 'click', function () { if (!window.confirm(tf('duty.askClear', { month: monthLabel(ym) }))) return; var m = dutyMonth(ym); draftUndo = { ym: ym, a: m.a }; m.a = {}; saveMonth(ym, m); after(t('duty.cleared')); });
+    on('d-clear', 'click', function () { if (!window.confirm(tf('duty.askClear', { month: monthLabel(ym) }))) return; var m = dutyMonth(ym); draftUndo = { ym: ym, a: m.a }; var keep = {}; Object.keys(m.a).forEach(function (k) { if (isPostKey(k)) keep[k] = m.a[k]; }); m.a = keep; saveMonth(ym, m); after(t('duty.cleared')); });
     var gm = gridModel(ym);
     on('d-who', 'change', function () { shareWho = this.value; document.getElementById('d-text').value = shareText(gm, ym, shareWho); say('d-sstatus', ''); });
     on('d-copy', 'click', function () {
@@ -1324,10 +1403,11 @@
   function slotRow(s) {
     function sel(name, opts, v) { return '<select name="' + name + '">' + opts.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (o[0] === v ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select>'; }
     function f(k, inner) { return '<label class="field field--xs"><span class="field__l">' + esc(t(k)) + '</span>' + inner + '</label>'; }
-    var posts = (HOSP.posts || []).map(function (p) { return [p.code, p.code + ' · ' + p.name]; });
-    if (!posts.some(function (p) { return p[0] === s.post; })) posts.push([s.post, s.post]);
-    return '<fieldset class="card dslotrow" data-slot="' + esc(s.id) + '"><legend class="sr-only">' + esc(slotName(s)) + '</legend><div class="field__row">' + f('rules.post', sel('post', posts, s.post)) + f('duty.type', sel('type', DTYPES.map(function (x) { return [x, t('duty.t.' + x)]; }), s.type)) + '</div><div class="field__row">' +
-      f('duty.start', '<input type="time" name="start" value="' + esc(s.start) + '" required>') + f('duty.end', '<input type="time" name="end" value="' + esc(s.end) + '" required>') + f('duty.need', '<input type="number" inputmode="numeric" name="need" min="0" max="20" value="' + s.need + '" required>') + f('duty.needOff', '<input type="number" inputmode="numeric" name="needOff" min="0" max="20" value="' + s.needOff + '" required>') + '</div>' +
+    function tm(n) { return '<input type="time" name="' + n + '" value="' + esc(s[n]) + '" required>'; }
+    function num(n) { return '<input type="number" inputmode="numeric" name="' + n + '" min="0" max="20" value="' + s[n] + '" required>'; }
+    return '<fieldset class="card dslotrow" data-slot="' + esc(s.id) + '"><legend class="sr-only">' + esc(slotName(s)) + '</legend><div class="field__row">' + f('duty.rowName', '<input type="text" name="post" maxlength="40" value="' + esc(s.post) + '" required>') + f('duty.group', sel('group', DGROUPS.map(function (x) { return [x, t('duty.g.' + x)]; }), s.group)) + f('duty.type', sel('type', DTYPES.map(function (x) { return [x, t('duty.t.' + x)]; }), s.type)) + '</div><div class="field__row">' +
+      f('duty.start', tm('start')) + f('duty.end', tm('end')) + f('duty.need', num('need')) + '</div><div class="field__row">' + f('duty.startOff', tm('startOff')) + f('duty.endOff', tm('endOff')) + f('duty.needOff', num('needOff')) + '</div>' +
+      '<div class="dyears"><span class="field__l">' + esc(t('duty.days')) + '</span>' + [1, 2, 3, 4, 5].map(function (d) { return '<label><input type="checkbox" name="d' + d + '"' + (!s.days.length || s.days.indexOf(d) > -1 ? ' checked' : '') + '> ' + esc(WD[d]) + '</label>'; }).join('') + '</div>' +
       '<div class="dyears"><span class="field__l">' + esc(t('duty.years')) + '</span>' + (HOSP.yearLevels || [1, 2, 3]).map(function (y) { return '<label><input type="checkbox" name="y' + y + '"' + (s.years.indexOf(y) > -1 ? ' checked' : '') + '> ' + esc(yearName(y)) + '</label>'; }).join('') + '<button type="button" class="link-btn" data-slotdel>' + esc(t('duty.rowDel')) + '</button></div></fieldset>';
   }
   VIEWS.rules = function () {
@@ -1339,26 +1419,28 @@
         '<label class="field field--sm"><span class="field__l">' + esc(t('duty.minGap')) + '</span><input type="number" inputmode="numeric" name="minGap" min="0" max="14" value="' + R.minGap + '" required><span class="field__h">' + esc(t('duty.minGapH')) + '</span></label>' +
         '<label class="field field--sm"><span class="field__l">' + esc(t('duty.maxNights')) + '</span><input type="number" inputmode="numeric" name="maxNights" min="0" max="31" value="' + R.maxNights + '" required><span class="field__h">' + esc(t('duty.maxNightsH')) + '</span></label></div></div>' +
       '<h2>' + esc(t('duty.rows')) + '</h2><p class="muted">' + esc(t('duty.rowsH')) + '</p><div id="d-slots">' + R.slots.map(slotRow).join('') + '</div><p><button type="button" class="btn" id="d-add">' + icon('plus', 'btn__ico') + esc(t('duty.rowAdd')) + '</button></p>' +
+      '<h2>' + esc(t('duty.postsListH')) + '</h2><label class="field"><span class="field__l">' + esc(t('duty.postsList')) + '</span><textarea name="posts" id="d-posts" rows="8">' + esc(R.posts.map(function (p) { return p.name; }).join('\n')) + '</textarea><span class="field__h">' + esc(t('duty.postsListH2')) + '</span></label>' +
       '<div class="form__acts"><button type="submit" class="btn btn--solid" data-confirm="1">' + esc(t('duty.saveConfirm')) + '</button><button type="submit" class="btn">' + esc(t('duty.saveDraft')) + '</button><p class="form__status" role="status" id="d-rstatus"></p></div></form>' + fixed;
   };
   AFTER.rules = function () {
     var f = document.getElementById('d-rules'); if (!f) return;
     var box = document.getElementById('d-slots');
-    document.getElementById('d-add').addEventListener('click', function () { var s = defaultRules().slots[0]; s.id = uid('s'); box.insertAdjacentHTML('beforeend', slotRow(s)); box.lastElementChild.querySelector('select').focus(); });
+    document.getElementById('d-add').addEventListener('click', function () { var s = defaultRules().slots[0]; s.id = uid('s'); s.post = t('duty.rowNew'); box.insertAdjacentHTML('beforeend', slotRow(s)); box.lastElementChild.querySelector('input').focus(); });
     box.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('[data-slotdel]')) e.target.closest('fieldset').remove(); });
     f.addEventListener('submit', function (e) {
       e.preventDefault(); if (!canEdit()) return;
       var bad = f.querySelector(':invalid:not(fieldset)'); if (bad) { say('d-rstatus', t('duty.badRules'), true); bad.focus(); return; }
       var slots = Array.prototype.map.call(box.querySelectorAll('[data-slot]'), function (x) {
         function v(n) { return x.querySelector('[name=' + n + ']').value; }
-        return cleanSlot({ id: x.getAttribute('data-slot'), post: v('post'), type: v('type'), start: v('start'), end: v('end'), need: v('need'), needOff: v('needOff'), years: (HOSP.yearLevels || [1, 2, 3]).filter(function (y) { return x.querySelector('[name=y' + y + ']').checked; }) });
+        var days = [1, 2, 3, 4, 5].filter(function (d) { return x.querySelector('[name=d' + d + ']').checked; });
+        return cleanSlot({ id: x.getAttribute('data-slot'), post: v('post'), group: v('group'), type: v('type'), start: v('start'), end: v('end'), startOff: v('startOff'), endOff: v('endOff'), need: v('need'), needOff: v('needOff'), days: days.length === 5 ? [] : days, years: (HOSP.yearLevels || [1, 2, 3]).filter(function (y) { return x.querySelector('[name=y' + y + ']').checked; }) });
       });
       if (!slots.length) { say('d-rstatus', t('duty.noRows'), true); return; }
       if (slots.some(function (s) { return !s.years.length; })) { say('d-rstatus', t('duty.noYears'), true); return; }
       var ok = {}, d = dutyAll(), lost = 0; slots.forEach(function (s) { ok[s.id] = 1; });
-      Object.keys(d).forEach(function (ym) { d[ym] = cleanMonth(d[ym]); Object.keys(d[ym].a).forEach(function (k) { if (!ok[k.split('|')[0]]) { lost++; delete d[ym].a[k]; } }); });
+      Object.keys(d).forEach(function (ym) { d[ym] = cleanMonth(d[ym]); Object.keys(d[ym].a).forEach(function (k) { if (!isPostKey(k) && !ok[k.split('|')[0]]) { lost++; delete d[ym].a[k]; } }); });
       if (lost && !window.confirm(tf('duty.askLost', { n: lost }))) return;
-      store.set('rules', cleanRules({ confirmed: e.submitter && e.submitter.getAttribute('data-confirm') ? new Date().toISOString() : rules().confirmed, minGap: f.minGap.value, maxNights: f.maxNights.value, slots: slots }));
+      store.set('rules', cleanRules({ confirmed: e.submitter && e.submitter.getAttribute('data-confirm') ? new Date().toISOString() : rules().confirmed, minGap: f.minGap.value, maxNights: f.maxNights.value, posts: f.posts.value.split('\n'), slots: slots }));
       if (lost) store.set('duty', d);
       route({ keepScroll: true }); say('d-rstatus', t('f.saved'));
     });

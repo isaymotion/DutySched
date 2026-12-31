@@ -4,6 +4,20 @@
    then bump APP_META.version, VERSION in sw.js, and "Latest version" in the footer / README. */
 window.APP_CHANGELOG = [
   {
+    version: '1.10.0',
+    date: '2026-12-31',
+    title: 'Rules rebuilt around the real calendars',
+    items: [
+      { type: 'update', text: 'The starting rules now follow the January 2027 sheets: JROD 1, JROD 2 and SROD each day, 5 pm to 8 am on weekdays and 8 am to 8 am on weekends and holidays. They are still starting values until someone confirms them.', href: '#/rules' },
+      { type: 'feature', text: 'OPU calendar: Senior Screener, Junior Screener and Teleconsult on the weekdays you choose (Monday, Tuesday, Wednesday and Friday to start).', href: '#/month' },
+      { type: 'feature', text: 'Posts this month: tap a post to choose its residents, for the whole month, the 1st to the 15th or the 16th to the end.', href: '#/month' },
+      { type: 'feature', text: 'Calendar: the month by week, Monday first, laid out like the sheet posted in the group chats. Print gives this calendar, the posts, the by-resident table and the tally.' },
+      { type: 'update', text: 'A duty row can have different hours and a different headcount on weekends and holidays, and can run only on chosen weekdays. A second JROD can still be added on any weekday.' },
+      { type: 'update', text: 'Tally: duties, weekend duties, holiday duties and OPU days. A resident can have an OPU slot and a duty on the same day without a warning.' },
+      { type: 'update', text: 'If you had saved your own duty rows before, they stay as they are. Duties assigned under the old starting rows (MW, FW and the rest) are no longer shown.' }
+    ]
+  },
+  {
     version: '1.9.0',
     date: '2026-12-28',
     title: 'Auto-draft, and ways to send the schedule',
